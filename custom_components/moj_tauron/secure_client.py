@@ -49,7 +49,7 @@ def checked_url(method: str, url: str) -> tuple[str, str]:
     if host == PORTAL and ((method == "GET" and path in GET_PATHS)
                            or (method == "POST" and path in POST_PATHS)):
         return host, path
-    if host == LOGIN and ((method == "GET" and path == LOGIN_PATH)
+    if host == LOGIN and ((method == "GET" and path in ("/login", LOGIN_PATH))
                           or (method == "POST" and path == AUTH_PATH)):
         return host, path
     raise SecurityError("Niedozwolona domena, metoda lub ścieżka TAURON")

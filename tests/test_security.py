@@ -66,6 +66,22 @@ class SecurityTests(unittest.TestCase):
         self.assertTrue(c._logged_in)
         self.assertEqual(len(a.calls),4)
 
+    def test_login_via_gateway(self):
+        gateway = 'https://logowanie.tauron.pl/login'
+        c,a = self.client({('GET',BASE+'/'):(302,{'Location':gateway},''),
+            ('GET',gateway):(302,{'Location':LOGIN},''),
+            ('GET',LOGIN):(200,{},f'<form id="kc-form-login" action="{ACTION}"></form>'),
+            ('POST',ACTION):(302,{'Location':BASE+'/?ticket=fake'},''),
+            ('GET',BASE+'/?ticket=fake'):(200,{},'ok')})
+        c.login()
+        self.assertTrue(c._logged_in)
+        self.assertEqual(len(a.calls),5)
+
+    def test_gateway_post_and_other_login_paths_blocked(self):
+        for method,path in [('POST','/login'), ('GET','/unknown'), ('POST','/realms/ext/protocol/cas/login')]:
+            with self.subTest(method=method,path=path), self.assertRaises(SecurityError):
+                checked_url(method,'https://logowanie.tauron.pl'+path)
+
     def test_malicious_form(self):
         c,a = self.client({('GET',BASE+'/'):(302,{'Location':LOGIN},''),
             ('GET',LOGIN):(200,{},'<form id="kc-form-login" action="https://evil.invalid/"></form>')})
