@@ -2,7 +2,7 @@ import unittest
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from types import SimpleNamespace
-from moj_tauron.reminders import plan_reminders
+from moj_tauron.reminders import plan_reminders, payment_notification
 from moj_tauron.const import NOTIFICATION_OPTIONS
 
 class ReminderTests(unittest.TestCase):
@@ -64,3 +64,69 @@ class ReminderTests(unittest.TestCase):
         d.open_invoices.count=2
         d.open_invoices.reminder_positions += (("another",self.today+timedelta(days=7)),)
         self.assertEqual(self.plan(d)[1],{"3":1,"7":1})
+
+
+class PaymentNotificationTests(unittest.TestCase):
+    setUp = ReminderTests.setUp
+    data = ReminderTests.data
+    def snapshot(self, payable="20", days=3, stamp=None):
+        d = self.data(days=days, payable=payable, overdue="0", stamp=stamp)
+        d.current = Decimal(payable)
+        d.credit = Decimal(0)
+        d.open_invoices.amount = Decimal(payable)
+        d.open_invoices.next_due = self.today + timedelta(days=days)
+        if payable == "0":
+            d.open_invoices.count = 0
+            d.open_invoices.reminder_positions = ()
+            d.open_invoices.next_due = None
+        return d
+
+    def maintain(self, data, groups=None, existing=None):
+        return payment_notification(data,self.now,self.today,groups or {},existing)
+
+    def test_paid_and_credit_clear(self):
+        d=self.snapshot("0")
+        self.assertEqual(self.maintain(d,existing="old"),("dismiss",None))
+        d.credit=Decimal("10")
+        self.assertEqual(self.maintain(d,existing="old"),("dismiss",None))
+
+    def test_partial_payment_updates_existing(self):
+        action,message=self.maintain(self.snapshot("20"),{"3":1})
+        self.assertEqual(action,"create")
+        action,new=self.maintain(self.snapshot("12"),existing=message)
+        self.assertEqual(action,"create")
+        self.assertIn("12.00 zł",new)
+        self.assertEqual(self.maintain(self.snapshot("12"),existing=new),(None,None))
+
+    def test_manual_dismiss_not_recreated_without_new_threshold(self):
+        self.assertEqual(self.maintain(self.snapshot()),(None,None))
+        self.assertEqual(self.maintain(self.snapshot(),{"3":1})[0],"create")
+
+    def test_stale_zero_does_not_clear(self):
+        self.assertEqual(self.maintain(self.snapshot("0",stamp=self.now-timedelta(hours=8)),existing="old"),(None,None))
+
+    def test_missing_or_inconsistent_zero_does_not_clear(self):
+        d=self.snapshot("0")
+        d.open_invoices=None
+        self.assertEqual(self.maintain(d,existing="old"),(None,None))
+        d=self.snapshot("0")
+        d.current=Decimal("12")
+        self.assertEqual(self.maintain(d,existing="old"),(None,None))
+        d=self.snapshot("0")
+        d.open_invoices.amount=Decimal("12")
+        self.assertEqual(self.maintain(d,existing="old"),(None,None))
+        d=self.snapshot("0")
+        d.overdue=None
+        self.assertEqual(self.maintain(d,existing="old"),(None,None))
+
+    def test_zero_with_open_positions_keeps_alert(self):
+        d=self.snapshot("20")
+        d.payable=d.current=Decimal(0)
+        self.assertEqual(self.maintain(d,existing="old"),(None,None))
+
+    def test_paid_position_removed_while_other_remains(self):
+        d=self.snapshot("12",days=10)
+        action,message=self.maintain(d,existing="old with two positions")
+        self.assertEqual(action,"create")
+        self.assertIn("Liczba pozycji faktur do zapłaty: 1.",message)
+        self.assertIn("za 10 dni",message)

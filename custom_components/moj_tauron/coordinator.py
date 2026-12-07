@@ -4,7 +4,8 @@ import logging
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from .const import CONF_PAYER, DOMAIN, CONF_NEW_INVOICE
-from .reminders import plan_reminders
+from .reminders import plan_reminders, payment_notification
+from homeassistant.components import persistent_notification
 from homeassistant.helpers.storage import Store
 from .tracking import observe
 from .vendor_tauron import AuthenticationError
@@ -94,12 +95,23 @@ class TauronCoordinator(DataUpdateCoordinator):
         if updated != self.reminder_seen:
             await self.reminder_store.async_save(updated)
             self.reminder_seen = updated
-        if not groups:
-            return
-        lines = []
-        for stage, count in groups.items():
-            label = "Po terminie" if stage == "overdue" else f"Termin w ciągu {stage} dni (lub dziś)"
-            lines.append(f"{label}: {count} poz.")
-        await self._notify("payment", "Mój TAURON – przypomnienie o płatności",
-                           "\n".join(lines) + f"\nŁączna kwota do zapłaty wg salda: {data.payable:.2f} zł. "
-                           "Sprawdź aktualne rozliczenie w portalu Mój TAURON.")
+        # HA has no public notification lookup API. Use the existing read-only
+        # helper when available; on a future API change skip updating old alerts.
+        # Dismissal by ID and new alerts still use the public services.
+        notification_id = f"{DOMAIN}_{self.entry_id}_payment"
+        existing_message = None
+        lookup = getattr(persistent_notification, "_async_get_or_create_notifications", None)
+        if callable(lookup):
+            try:
+                existing = lookup(self.hass).get(notification_id)
+                if existing is not None:
+                    existing_message = existing.get("message")
+            except Exception:
+                _LOGGER.debug("TAURON_DIAG notification_lookup unavailable")
+        action, message = payment_notification(data, now, today, groups, existing_message)
+        if action == "dismiss":
+            await self.hass.services.async_call(
+                "persistent_notification", "dismiss",
+                {"notification_id": notification_id}, blocking=True)
+        elif action == "create":
+            await self._notify("payment", "Mój TAURON – przypomnienie o płatności", message)

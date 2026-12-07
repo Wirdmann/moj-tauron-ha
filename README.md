@@ -1,18 +1,18 @@
-# Mój TAURON HA – v0.5.0 (eksperymentalna)
+# Mój TAURON HA – v0.6.0 (eksperymentalna)
 
 Nieoficjalna integracja Mój TAURON dla Home Assistant. Projekt niezależny od TAURON, wyłącznie do odczytu danych. Minimalna deklarowana wersja HA: 2026.12.0.
 
-## Najnowsza wersja – v0.5.0
+## Najnowsza wersja – v0.6.0
 
-- Opcjonalne powiadomienia w panelu HA o nowych zwykłych fakturach z historii (sprawdzanej co 24 godziny), bez powiadomień przy pierwszym odczycie źródła.
-- Przypomnienia o pozycjach faktur w ciągu 7, 3 i 1 dnia oraz po terminie, tylko przy świeżych danych i potwierdzonym dodatnim saldzie do zapłaty; zaległości wymagają dodatkowo potwierdzonej kwoty przeterminowanej.
-- Konfiguracja przełącznikami w opcjach integracji, domyślnie wyłączona. Bez YAML i bez wysyłki na telefony.
-- Lokalna pamięć przypomnień i grupowanie alertów, bez powtarzania tego samego progu po restarcie. Po dłuższej przerwie wybierany jest najpilniejszy włączony próg; zapis przed wysłaniem oznacza możliwość pominięcia alertu przy awarii między tymi operacjami.
-- Zachowane dotychczasowe sensory i zdarzenia. Wymaga testu interfejsu HA i rzeczywistej nowej faktury.
+- Automatyczne usuwanie własnego przypomnienia o płatności po świeżym, spójnym odczycie zerowych należności, zaległości i pustej listy pozycji do zapłaty (również przy nadpłacie).
+- Aktualizacja istniejącego przypomnienia przy częściowej spłacie: aktualna kwota do zapłaty, liczba pozycji i najwcześniejszy termin. Ręcznie zamknięte przypomnienie nie wraca bez nowego progu.
+- Przy braku danych, nieaktualnej synchronizacji lub sprzecznych informacjach przypomnienie pozostaje bez zmian. Powiadomienia o nowych fakturach są niezależne.
+- Aktualizacja istniejącego powiadomienia korzysta z dostępnego w HA wewnętrznego odczytu powiadomień; jeżeli przyszła wersja HA go zmieni, odświeżanie istniejącego alertu może nie działać. Usuwanie po ID i nowe alerty korzystają z publicznych usług.
+- Siedem dodatkowych testów offline. Wymaga weryfikacji faktycznego zachowania panelu HA oraz rzeczywistej spłaty. Powiadomienia push pozostają poza zakresem.
 
 ## Konfiguracja powiadomień
 
-Ustawienia → Urządzenia i usługi → Mój TAURON HA → Konfiguruj. Włącz wybrane powiadomienia. Pojawiają się w panelu powiadomień Home Assistant po synchronizacji (standardowo co 6 godzin; faktury archiwalne co 24 godziny). Nie są to powiadomienia push. Stare powiadomienia można usunąć ręcznie. Kwota w przypomnieniu to potwierdzone saldo do zapłaty, nie suma rat. Zdarzenia bieżące i archiwalne pozostają oddzielne dla własnych automatyzacji. Nie włączaj równocześnie własnego alertu i wbudowanego dla tego samego źródła.
+Ustawienia → Urządzenia i usługi → Mój TAURON HA → Konfiguruj. Włącz wybrane powiadomienia. Pojawiają się w panelu powiadomień Home Assistant po synchronizacji (standardowo co 6 godzin; faktury archiwalne co 24 godziny). Nie są to powiadomienia push. Przypomnienia o płatnościach są automatycznie usuwane po potwierdzonym rozliczeniu; można je również zamknąć ręcznie. Przy rozbieżności salda i listy faktur integracja nie usuwa alertu. Powiadomienia o nowych fakturach pozostają do ręcznego zamknięcia. Kwota w przypomnieniu to potwierdzone saldo do zapłaty, nie suma rat. Zdarzenia bieżące i archiwalne pozostają oddzielne dla własnych automatyzacji. Nie włączaj równocześnie własnego alertu i wbudowanego dla tego samego źródła.
 
 ## Instalacja przez HACS / Marketplace
 
@@ -36,6 +36,14 @@ Ustawienia → Urządzenia i usługi → Mój TAURON HA → Konfiguruj. Włącz 
 - Aktualizacja salda co 6 godzin; ręczne odświeżanie z limitem 60 s. Historia i zużycie odświeżane co 24 godziny przy udanym odczycie.
 
 ## Historia zmian (od najnowszej)
+
+### v0.6.0
+
+- Automatyczne usuwanie własnego przypomnienia o płatności po świeżym, spójnym odczycie zerowych należności, zaległości i pustej listy pozycji do zapłaty (również przy nadpłacie).
+- Aktualizacja istniejącego przypomnienia przy częściowej spłacie: aktualna kwota do zapłaty, liczba pozycji i najwcześniejszy termin. Ręcznie zamknięte przypomnienie nie wraca bez nowego progu.
+- Przy braku danych, nieaktualnej synchronizacji lub sprzecznych informacjach przypomnienie pozostaje bez zmian. Powiadomienia o nowych fakturach są niezależne.
+- Aktualizacja istniejącego powiadomienia korzysta z dostępnego w HA wewnętrznego odczytu powiadomień; jeżeli przyszła wersja HA go zmieni, odświeżanie istniejącego alertu może nie działać. Usuwanie po ID i nowe alerty korzystają z publicznych usług.
+- Siedem dodatkowych testów offline. Wymaga weryfikacji faktycznego zachowania panelu HA oraz rzeczywistej spłaty. Powiadomienia push pozostają poza zakresem.
 
 ### v0.5.0
 
