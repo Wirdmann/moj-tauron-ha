@@ -1,0 +1,75 @@
+"""Bounded read-only history; no account identifiers in exposed summaries."""
+from dataclasses import dataclass
+from datetime import date, datetime
+from decimal import Decimal
+from .vendor_tauron import ParseError
+from .vendor_tauron.models import PaymentKind
+
+@dataclass(frozen=True)
+class History:
+    synced: datetime
+    start: date
+    end: date
+    count: int
+    latest_amount: Decimal | None
+    latest_date: date | None
+    latest_status: str | None
+    year_total: Decimal
+    previous_year_total: Decimal
+    rows: tuple
+
+def collect_pages(fetch, key):
+    """Reject incomplete/repeated pages rather than silently undercounting."""
+    out = []
+    seen = set()
+    expected = None
+    for _ in range(20):
+        page = fetch(offset=len(out), limit=50)
+        if expected is None:
+            expected = page.total
+        if page.total != expected or not 0 <= expected <= 1000:
+            raise ParseError("history page count changed or exceeded limit")
+        for item in page.items:
+            k = key(item)
+            if not k or k in seen:
+                raise ParseError("missing or duplicate history identifier")
+            seen.add(k)
+            out.append(item)
+        if len(out) == expected:
+            return out
+        if not page.items or len(out) > expected:
+            raise ParseError("incomplete history")
+    raise ParseError("history page limit")
+
+def summarize(rows, *, start, end, synced, date_of, amount_of, status_of):
+    if any(date_of(r) is None or not start <= date_of(r) <= end for r in rows):
+        raise ParseError("history date missing or outside requested period")
+    rows = sorted(rows, key=date_of, reverse=True)
+    latest = rows[0] if rows else None
+    year = end.year
+    def total(y):
+        return sum((amount_of(r) for r in rows if date_of(r).year == y), Decimal(0))
+    preview = tuple((date_of(r).isoformat(), str(amount_of(r)), status_of(r)) for r in rows[:12])
+    return History(synced, start, end, len(rows), amount_of(latest) if latest is not None else None,
+                   date_of(latest) if latest is not None else None,
+                   status_of(latest) if latest is not None else None, total(year), total(year-1), preview)
+
+def invoices(client, number, start, end, synced):
+    docs = collect_pages(lambda **kw: client.get_documents(number, date_from=start, date_to=end, **kw),
+                         lambda d: d.id or d.number)
+    # Only ordinary invoices. Corrections deliberately excluded and not called
+    # energy costs; their sign and relation to originals need validation.
+    rows = [d for d in docs if d.kind == 0 and not d.is_correction]
+    return summarize(rows, start=start, end=end, synced=synced,
+                     date_of=lambda d: d.issue_date, amount_of=lambda d: d.amount_gross,
+                     status_of=lambda d: d.status or None)
+
+def payments(client, number, start, end, synced):
+    rows = collect_pages(lambda **kw: client.get_payments(number, date_from=start, date_to=end,
+                                                         kind=PaymentKind.PAYMENT, **kw),
+                         lambda d: d.number)
+    if any(r.type.strip().casefold() != "wpłata" or r.amount < 0 for r in rows):
+        raise ParseError("unexpected payment type or sign")
+    return summarize(rows, start=start, end=end, synced=synced,
+                     date_of=lambda d: d.date, amount_of=lambda d: d.amount,
+                     status_of=lambda d: "Wpłata")

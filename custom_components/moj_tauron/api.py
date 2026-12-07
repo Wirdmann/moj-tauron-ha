@@ -1,12 +1,17 @@
 """Read-only data adapter. No credentials or raw responses in entity data."""
-from dataclasses import dataclass
-from datetime import date
+from dataclasses import dataclass, replace
+from datetime import date, datetime, timezone
+from zoneinfo import ZoneInfo
+import logging
 from decimal import Decimal
 from threading import Lock
 from time import monotonic
 
 from .secure_client import SecureTauronClient
 from .vendor_tauron import ParseError
+from . import history
+
+_LOGGER = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class Snapshot:
@@ -17,6 +22,12 @@ class Snapshot:
     due: date | None
     payable: Decimal | None
     credit: Decimal | None
+    tariff: str | None = None
+    contract: str | None = None
+    invoice_delivery: str | None = None
+    synced: datetime | None = None
+    invoices: history.History | None = None
+    payments: history.History | None = None
 
 
 def _signed_receivable(section):
@@ -65,6 +76,8 @@ class Api:
         self.last_attempt = None
         self.last_snapshot = None
         self.closed = False
+        self.history_cache = {}
+        self.history_attempts = {}
 
     def list_payers(self):
         with self.lock:
@@ -84,7 +97,27 @@ class Api:
             payer = next((p for p in self.client.get_payers(refresh=True) if p.number == number), None)
             if payer is None or payer.medium.casefold() != "prąd":
                 raise ParseError("electricity payer unavailable")
-            self.last_snapshot = make_snapshot(payer, self.client.get_balance(number))
+            snapshot = make_snapshot(payer, self.client.get_balance(number))
+            synced = datetime.now(timezone.utc)
+            today = synced.astimezone(ZoneInfo("Europe/Warsaw")).date()
+            start = date(today.year - 1, 1, 1)
+            summaries = {}
+            for name, fetch in (("invoices", history.invoices), ("payments", history.payments)):
+                cache = self.history_cache.get(name)
+                attempt = self.history_attempts.get(name)
+                same_period = cache is not None and cache.start == start
+                if attempt is None or now - attempt >= (86400 if same_period else 900) or (cache is not None and not same_period):
+                    self.history_attempts[name] = now
+                    try:
+                        cache = fetch(self.client, number, start, today, datetime.now(timezone.utc))
+                    except Exception as err:
+                        # Optional history must not break validated basic balances.
+                        _LOGGER.warning("TAURON_DIAG history=%s type=%s", name, type(err).__name__)
+                        cache = None
+                    self.history_cache[name] = cache
+                summaries[name] = cache if cache is not None and cache.start == start else None
+            self.last_snapshot = replace(snapshot, tariff=payer.tariff, contract=payer.contract,
+                                         invoice_delivery=payer.invoice_delivery, synced=synced, **summaries)
             return self.last_snapshot
 
     def close(self):

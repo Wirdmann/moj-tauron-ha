@@ -496,6 +496,8 @@ def _check_status(data: Any, what: str) -> dict[str, Any]:
 
 
 def parse_document(d: dict[str, Any]) -> Document:
+    if d.get("AmountGross") is None or d.get("AmountGross") == "" or d.get("DocKind") is None:
+        raise ParseError("document missing amount or kind")
     return Document(
         id=str(d.get("DocNumber") or ""),
         number=str(d.get("DocSignature") or ""),
@@ -521,6 +523,8 @@ def parse_document(d: dict[str, Any]) -> Document:
 def parse_documents(data: Any) -> DocumentPage:
     """EbokArchiveDocuments/GetDocuments JSON."""
     data = _check_status(data, "GetDocuments")
+    if data.get("TotalNumber") is None or not isinstance(data.get("Documents"), list):
+        raise ParseError("GetDocuments: incomplete page")
     return DocumentPage(
         total=int(data.get("TotalNumber") or 0),
         range_from=int(data.get("RangeFrom") or 0),
@@ -530,6 +534,8 @@ def parse_documents(data: Any) -> DocumentPage:
 
 
 def parse_payment(p: dict[str, Any]) -> Payment:
+    if p.get("Amount") is None or p.get("Amount") == "":
+        raise ParseError("payment missing amount")
     return Payment(
         number=str(p.get("DocNumber") or ""),
         date=parse_iso_date(p.get("Date")),
@@ -554,6 +560,8 @@ def parse_payment(p: dict[str, Any]) -> Payment:
 def parse_payments(data: Any) -> PaymentPage:
     """EbokPaymentsHistory/GetPayments JSON."""
     data = _check_status(data, "GetPayments")
+    if data.get("TotalNumber") is None or not isinstance(data.get("Documents"), list):
+        raise ParseError("GetPayments: incomplete page")
     return PaymentPage(
         total=int(data.get("TotalNumber") or 0),
         range_from=int(data.get("RangeFrom") or 0),

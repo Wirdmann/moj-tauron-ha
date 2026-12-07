@@ -1,4 +1,4 @@
-# Mój TAURON HA – v0.1.3 (eksperymentalna)
+# Mój TAURON HA – v0.2.0 (eksperymentalna)
 
 Nieoficjalna integracja Mój TAURON dla Home Assistant. Projekt niezależny od TAURON, przeznaczony wyłącznie do odczytu danych. Wersja testowa. Logowanie i odczyt podstawowych danych zweryfikowano na Home Assistant, a poprawiona interpretacja nadpłaty wymaga ponownego testu. Minimalna deklarowana wersja HA: 2026.12.0.
 
@@ -15,7 +15,7 @@ Nieoficjalna integracja Mój TAURON dla Home Assistant. Projekt niezależny od T
 
 Skopiuj wyłącznie katalog custom_components/moj_tauron do katalogu custom_components w konfiguracji HA, zrestartuj HA i dodaj integrację przez interfejs. Nie zastępuj całego katalogu custom_components.
 
-## Zakres wersji 0.1.3
+## Zakres wersji 0.2.0
 
 - Saldo portalu, bieżące należności, zaległości, kwota do zapłaty i nadpłata (na podstawie znaków należności, not odsetkowych i oznaczeń salda).
 - Najbliższa płatność, termin, dni do terminu.
@@ -23,7 +23,15 @@ Skopiuj wyłącznie katalog custom_components/moj_tauron do katalogu custom_comp
 - Aktualizacja co 6 godzin; ręczne odświeżanie z limitem 60 s.
 - Konfiguracja i ponowne uwierzytelnienie przez UI.
 
-Brak danych nie jest zamieniany na zero. Encja nadpłaty jest domyślnie włączona dla nowych instalacji. W istniejących instalacjach może wymagać ręcznego włączenia. Niespójne lub niejednoznaczne dane rozliczeniowe skutkują niedostępnymi encjami zamiast niepotwierdzonego zadłużenia. Saldo zachowuje wartość liczbową portalu; do rozróżnienia zadłużenia i nadpłaty służą osobne encje. Ta wersja nie obsługuje PDF, historii faktur i wpłat, powiadomień, statystyk, MFA ani CAPTCHA.
+Brak danych nie jest zamieniany na zero. Encja nadpłaty jest domyślnie włączona dla nowych instalacji. W istniejących instalacjach może wymagać ręcznego włączenia. Niespójne lub niejednoznaczne dane rozliczeniowe skutkują niedostępnymi encjami zamiast niepotwierdzonego zadłużenia. Saldo zachowuje wartość liczbową portalu; do rozróżnienia zadłużenia i nadpłaty służą osobne encje. Nowe funkcje historii wymagają weryfikacji na rzeczywistym koncie. PDF, powiadomienia, statystyki kosztów zużycia, MFA i CAPTCHA nadal nie są obsługiwane.
+
+## Historia (nowe w v0.2.0)
+
+- Taryfa, rodzaj umowy i faktury, czas ostatniej synchronizacji salda.
+- Faktury zwykłe i wpłaty od 1 stycznia poprzedniego roku do dnia synchronizacji; historia odświeżana co 24 godziny podczas aktualizacji salda (przy błędzie ponawiana przy kolejnej aktualizacji).
+- Ostatnia kwota i data, status ostatniej faktury, liczba pozycji, suma za bieżący i poprzedni rok. Ostatnie 12 pozycji dostępne w atrybutach sensorów liczby faktur/wpłat, bez numerów dokumentów i adresów.
+- Sumy faktur bez korekt według dat wystawienia, wpłaty według dat wpłat bez zwrotów i odpisów. Nie są to koszty przypisane do okresu zużycia ani pełny bilans rozliczeń.
+- Błędy opcjonalnej historii nie blokują odczytu salda. Brak lub niespójność danych oznacza niedostępne encje historii. Limit 1000 pozycji na źródło.
 
 ## Bezpieczeństwo i prywatność
 
