@@ -426,16 +426,33 @@ class TauronClient:
         if date_to:
             base["to"] = date_to.isoformat()
         out: list[OpenInvoice] = []
-        while True:
+        expected = None
+        seen = set()
+        for _ in range(20):
             res = self._get_json(
                 ctx.invoices_url, "GetInvoices", params={**base, "take": page_size, "skip": len(out)}
             )
             if not isinstance(res, dict) or res.get("status") != "OK":
-                raise ApiError("GetInvoices failed", res)
-            batch = parsers.parse_open_invoices(res.get("html") or "")
+                raise ApiError("GetInvoices failed")
+            total = res.get("totalCount")
+            if type(total) is not int or not 0 <= total <= 1000 or not isinstance(res.get("html"), str):
+                raise ParseError("invalid open invoice page")
+            if expected is None:
+                expected = total
+            if total != expected:
+                raise ParseError("open invoice total changed")
+            batch = parsers.parse_open_invoices(res["html"])
+            for item in batch:
+                key = item.charge_id or item.number
+                if not key or key in seen:
+                    raise ParseError("duplicate or missing open invoice id")
+                seen.add(key)
             out += batch
-            if not batch or len(out) >= int(res.get("totalCount") or 0):
+            if len(out) == expected:
                 return out
+            if not batch or len(out) > expected:
+                raise ParseError("incomplete open invoice page")
+        raise ParseError("open invoice page limit")
 
     def export_open_invoices(self, payer: str | None = None) -> DownloadedFile:
         """Open invoices as an Excel file (``EbokInvoices/GetInvoicesExcel``)."""

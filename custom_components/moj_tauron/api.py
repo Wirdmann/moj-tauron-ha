@@ -29,6 +29,7 @@ class Snapshot:
     invoices: history.History | None = None
     payments: history.History | None = None
     energy: history.Energy | None = None
+    open_invoices: history.OpenInvoices | None = None
 
     @property
     def settlement_status(self):
@@ -131,7 +132,12 @@ class Api:
                     self.history_cache[name] = cache
                     self.history_periods[name] = start
                 summaries[name] = cache if cache is not None and self.history_periods.get(name) == start else None
-            self.last_snapshot = replace(snapshot, tariff=payer.tariff, contract=payer.contract,
+            try:
+                opened = history.open_invoices(self.client, number, start, today, datetime.now(timezone.utc))
+            except Exception as err:
+                _LOGGER.warning("TAURON_DIAG history=open_invoices type=%s", type(err).__name__)
+                opened = None
+            self.last_snapshot = replace(snapshot, open_invoices=opened, tariff=payer.tariff, contract=payer.contract,
                                          invoice_delivery=payer.invoice_delivery, synced=synced, **summaries)
             return self.last_snapshot
 

@@ -1,4 +1,4 @@
-# Mój TAURON HA – v0.3.2 (eksperymentalna)
+# Mój TAURON HA – v0.4.0 (eksperymentalna)
 
 Nieoficjalna integracja Mój TAURON dla Home Assistant. Projekt niezależny od TAURON, przeznaczony wyłącznie do odczytu danych. Wersja testowa. Logowanie, nadpłatę i podstawową historię zweryfikowano na HA. Nowe zestawienia miesięczne i zużycie wymagają testu na rzeczywistym koncie. Minimalna deklarowana wersja HA: 2026.12.0.
 
@@ -15,7 +15,7 @@ Nieoficjalna integracja Mój TAURON dla Home Assistant. Projekt niezależny od T
 
 Skopiuj wyłącznie katalog custom_components/moj_tauron do katalogu custom_components w konfiguracji HA, zrestartuj HA i dodaj integrację przez interfejs. Nie zastępuj całego katalogu custom_components.
 
-## Zakres wersji 0.3.2
+## Zakres wersji 0.4.0
 
 - Saldo portalu, bieżące należności, zaległości, kwota do zapłaty i nadpłata (na podstawie znaków należności, not odsetkowych i oznaczeń salda).
 - Najbliższa płatność, termin, dni do terminu.
@@ -50,6 +50,13 @@ Brak danych nie jest zamieniany na zero. Encja nadpłaty jest domyślnie włącz
 
 - Miesięczne zużycie odczytywane bezpośrednio z potwierdzonego endpointu GET Monthly w trybie porównania rocznego, po zalogowaniu i sprawdzeniu płatnika energii elektrycznej. Nie wymaga parsowania pośredniego linku do szczegółów.
 - Lista dozwolonych adresów pozostaje bez zmian. Odpowiedź spoza żądanego zakresu jest odrzucana. Działanie na rzeczywistym koncie wymaga potwierdzenia.
+
+## v0.4.0 – faktury do zapłaty i zdarzenia
+
+- Pięć nowych sensorów: liczba pozycji faktur do zapłaty, suma pozycji, najwcześniejszy termin, liczba przeterminowanych pozycji oraz synchronizacja. Pozycje mogą obejmować raty; suma nie musi być równa saldu po rozliczeniu nadpłaty.
+- Zdarzenia HA `moj_tauron_new_open_invoice` oraz `moj_tauron_new_archive_invoice` (oddzielne źródła, nie należy traktować ich jako jednego deduplikowanego strumienia). Pierwszy udany odczyt każdego źródła ustanawia punkt odniesienia, nie generuje alertów za stare faktury. Skróty identyfikatorów przechowywane lokalnie per konfiguracja; zdarzenia emitowane po zapisie, więc awaria między zapisem a emisją może pominąć alert. Kwota w zdarzeniu archiwalnym to kwota brutto; w zdarzeniu bieżącym null, ponieważ pozycja może być ratą.
+- Nie wysyła automatycznie powiadomień. Użytkownik może skonfigurować automatyzację wyzwalaną wybranym zdarzeniem albo codziennie sprawdzać termin i dodatnią kwotę do zapłaty, z kontrolą dostępności i świeżości danych. Historia archiwalna odświeżana co 24 godziny, bieżące pozycje przy odczycie salda.
+- Wymaga testu na rzeczywistym koncie z nieopłaconą fakturą. Korekty i przypomnienia skonfigurowane na urządzenia nadal poza zakresem.
 
 ## Bezpieczeństwo i prywatność
 

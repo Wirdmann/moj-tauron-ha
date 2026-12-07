@@ -41,6 +41,11 @@ HISTORY_FIELDS = {
     "energy_months": ("Liczba miesięcy z odczytem w bieżącym roku", None, "energy", "months_reported"),
     "energy_previous_months": ("Liczba miesięcy z odczytem w poprzednim roku", None, "energy", "previous_months_reported"),
     "energy_synced": ("Synchronizacja zużycia", None, "energy", "synced"),
+    "open_invoice_count": ("Liczba pozycji faktur do zapłaty", None, "open_invoices", "count"),
+    "open_invoice_amount": ("Suma pozycji faktur do zapłaty", "PLN", "open_invoices", "amount"),
+    "open_invoice_due": ("Najwcześniejszy termin faktur do zapłaty", None, "open_invoices", "next_due"),
+    "open_invoice_overdue_count": ("Liczba przeterminowanych pozycji faktur", None, "open_invoices", "overdue_count"),
+    "open_invoice_synced": ("Synchronizacja faktur do zapłaty", None, "open_invoices", "synced"),
 }
 FIELDS.update({key: value[:2] for key, value in HISTORY_FIELDS.items()})
 
@@ -60,9 +65,9 @@ class TauronSensor(CoordinatorEntity, SensorEntity):
             self._attr_device_class = SensorDeviceClass.MONETARY
         elif unit == "kWh":
             self._attr_device_class = SensorDeviceClass.ENERGY
-        elif key in ("due", "invoice_latest_date", "payment_latest_date"):
+        elif key in ("due", "invoice_latest_date", "payment_latest_date", "open_invoice_due"):
             self._attr_device_class = SensorDeviceClass.DATE
-        elif key in ("synced", "invoice_synced", "payment_synced", "energy_synced"):
+        elif key in ("synced", "invoice_synced", "payment_synced", "energy_synced", "open_invoice_synced"):
             self._attr_device_class = SensorDeviceClass.TIMESTAMP
         self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, entry.entry_id)}, name=entry.title, manufacturer="TAURON", entry_type=DeviceEntryType.SERVICE)
 
@@ -81,12 +86,14 @@ class TauronSensor(CoordinatorEntity, SensorEntity):
 
     @property
     def extra_state_attributes(self):
-        if self.key not in ("invoice_count", "payment_count", "energy_months") or self.coordinator.data is None:
+        if self.key not in ("invoice_count", "payment_count", "energy_months", "open_invoice_count") or self.coordinator.data is None:
             return None
         group = HISTORY_FIELDS[self.key][2]
         summary = getattr(self.coordinator.data, group)
         if summary is None:
             return None
+        if group == "open_invoices":
+            return {"pozycje": [{"termin": d, "kwota": a} for d,a in summary.rows]}
         if group == "energy":
             return {"miesiace": [{"miesiac": m, "kwh": v} for m,v in summary.rows]}
         return {"od": summary.start.isoformat(), "do": summary.end.isoformat(),

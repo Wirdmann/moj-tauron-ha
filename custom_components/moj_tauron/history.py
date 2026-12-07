@@ -3,7 +3,9 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
 from .vendor_tauron import ParseError
-from .vendor_tauron.models import PaymentKind
+from .vendor_tauron.models import PaymentKind, OpenInvoiceType
+from dataclasses import replace
+from .tracking import document_key
 
 @dataclass(frozen=True)
 class History:
@@ -21,6 +23,7 @@ class History:
     month_total: Decimal = Decimal(0)
     previous_month_total: Decimal = Decimal(0)
     monthly_average: Decimal | None = None
+    documents: tuple = ()
 
 def collect_pages(fetch, key):
     """Reject incomplete/repeated pages rather than silently undercounting."""
@@ -79,9 +82,12 @@ def invoices(client, number, start, end, synced):
     # Only ordinary invoices. Corrections deliberately excluded and not called
     # energy costs; their sign and relation to originals need validation.
     rows = [d for d in docs if d.kind == 0 and not d.is_correction]
-    return summarize(rows, start=start, end=end, synced=synced,
+    summary = summarize(rows, start=start, end=end, synced=synced,
                      date_of=lambda d: d.issue_date, amount_of=lambda d: d.amount_gross,
                      status_of=lambda d: d.status or None)
+    # Track document IDs without exposing signatures in entities or event data.
+    return replace(summary, documents=tuple((document_key(d.id or d.number),
+                   d.issue_date.isoformat(), str(d.amount_gross)) for d in rows))
 
 def payments(client, number, start, end, synced):
     rows = collect_pages(lambda **kw: client.get_payments(number, date_from=start, date_to=end,
@@ -122,3 +128,33 @@ def energy(client, number, start, end, synced):
                   months.get((end.year,end.month)),months.get(previous),
                   sum(current,Decimal(0)) if current else None,sum(last,Decimal(0)) if last else None,
                   len(current),len(last))
+
+@dataclass(frozen=True)
+class OpenInvoices:
+    synced: datetime
+    count: int
+    amount: Decimal
+    next_due: date | None
+    overdue_count: int
+    rows: tuple
+    documents: tuple
+
+def open_invoices(client, number, start, end, synced):
+    records = client.get_open_invoices(number, type=OpenInvoiceType.INVOICE)
+    if any(r.type.strip().casefold() not in ("faktura", "faktury")
+           or not r.amount_to_pay.is_finite() or r.amount_to_pay < 0 for r in records):
+        raise ParseError("unexpected open invoice type or amount")
+    rows = [r for r in records if r.amount_to_pay > 0]
+    if any(r.due_date is None or r.issue_date is None or not r.number.strip() for r in rows):
+        raise ParseError("open invoice missing date or identifier")
+    rows.sort(key=lambda r:r.due_date)
+    # Count payment positions; one invoice may have multiple instalments.
+    docs = {}
+    for r in rows:
+        key = document_key(r.number)
+        docs.setdefault(key, (key, r.issue_date.isoformat(), None))
+    return OpenInvoices(synced, len(rows), sum((r.amount_to_pay for r in rows),Decimal(0)),
+                        rows[0].due_date if rows else None,
+                        sum(r.due_date < end for r in rows),
+                        tuple((r.due_date.isoformat(),str(r.amount_to_pay)) for r in rows[:20]),
+                        tuple(docs.values()))
