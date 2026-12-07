@@ -1,39 +1,68 @@
 # Mój TAURON HA – v0.4.2 (eksperymentalna)
 
-Nieoficjalna integracja Mój TAURON dla Home Assistant. Projekt niezależny od TAURON, przeznaczony wyłącznie do odczytu danych. Wersja testowa. Logowanie, nadpłatę i podstawową historię zweryfikowano na HA. Nowe zestawienia miesięczne i zużycie wymagają testu na rzeczywistym koncie. Minimalna deklarowana wersja HA: 2026.12.0.
+Nieoficjalna integracja Mój TAURON dla Home Assistant. Projekt niezależny od TAURON, wyłącznie do odczytu danych. Minimalna deklarowana wersja HA: 2026.12.0.
 
-## Instalacja testowa przez HACS / Marketplace
+## Najnowsza wersja – v0.4.2
 
-1. Dodaj https://github.com/Wirdmann/moj-tauron-ha jako niestandardowe repozytorium integracji.
-2. Pobierz integrację Mój TAURON HA z gałęzi main (do czasu opublikowania wersjonowanych wydań).
+**Testy offline: zaliczone** na Pythonie 3.12, 3.13 i 3.14 ([wyniki GitHub Actions](https://github.com/Wirdmann/moj-tauron-ha/actions/runs/47874387384)).
+
+- Naprawa sprawdzania typu totalCount w odczycie bieżących faktur (parametr type przesłaniał funkcję wbudowaną). Wartości logiczne nadal odrzucane.
+- Dodatkowe testy dodatniej kwoty, niepełnej odpowiedzi i nieprawidłowego licznika. Odczyt rzeczywistego konta wymaga potwierdzenia.
+
+Logowanie, saldo, nadpłata, historia faktur i wpłat oraz miesięczne i roczne zestawienia zużycia zostały sprawdzone na rzeczywistym koncie w HA. Nowa obsługa faktur do zapłaty w v0.4.2 nadal wymaga testu na rzeczywistym koncie, w tym z nieopłaconą fakturą.
+
+## Instalacja przez HACS / Marketplace
+
+1. Dodaj `https://github.com/Wirdmann/moj-tauron-ha` jako niestandardowe repozytorium integracji.
+2. Wybierz sprawdzone, numerowane wydanie z [Releases](https://github.com/Wirdmann/moj-tauron-ha/releases).
 3. Zrestartuj Home Assistant.
 4. W Ustawienia → Urządzenia i usługi → Dodaj integrację wybierz Mój TAURON HA.
 5. Podaj dane wyłącznie w lokalnym interfejsie HA. Przed logowaniem zalecane jest szyfrowanie kopii zapasowych: hasło może znaleźć się w nieszyfrowanych backupach.
 6. Porównaj wszystkie kwoty i daty z oficjalnym portalem. Nie podejmuj decyzji o płatnościach na podstawie niezweryfikowanych encji.
 
-## Instalacja ręczna (alternatywnie)
+**Uwaga dotycząca wydań:** wcześniej utworzony tag v0.4.0 błędnie wskazuje kod v0.4.1, który nie zaliczył wszystkich testów. Nie instaluj tego wydania. Kod v0.4.2 (commit `951017d`) zaliczył testy offline; numerowane wydanie należy opublikować przed zaleceniem aktualizacji przez HACS.
 
-Skopiuj wyłącznie katalog custom_components/moj_tauron do katalogu custom_components w konfiguracji HA, zrestartuj HA i dodaj integrację przez interfejs. Nie zastępuj całego katalogu custom_components.
+## Funkcje
 
-## Zakres wersji 0.4.2
+- Saldo, nadpłata, zaległości, należności bieżące, kwota i termin płatności.
+- Historia faktur i wpłat, ostatnia faktura i wpłata oraz zestawienia miesięczne i roczne.
+- Zużycie energii w kWh według miesięcy wykazanych przez portal; nie zastępuje AMIplus.
+- Pięć sensorów pozycji faktur do zapłaty, w tym suma, najwcześniejszy termin i liczba przeterminowanych pozycji.
+- Zdarzenia HA do automatyzacji powiadomień o nowych dokumentach.
+- Wybór płatnika energii elektrycznej przy wielu umowach, konfiguracja i ponowne uwierzytelnienie przez UI.
+- Aktualizacja salda co 6 godzin; ręczne odświeżanie z limitem 60 s. Historia i zużycie odświeżane co 24 godziny przy udanym odczycie.
 
-- Saldo portalu, bieżące należności, zaległości, kwota do zapłaty i nadpłata (na podstawie znaków należności, not odsetkowych i oznaczeń salda).
-- Najbliższa płatność, termin, dni do terminu.
-- Wybór płatnika energii elektrycznej przy wielu umowach.
-- Aktualizacja co 6 godzin; ręczne odświeżanie z limitem 60 s.
-- Konfiguracja i ponowne uwierzytelnienie przez UI.
+## Historia zmian (od najnowszej)
 
-Brak danych nie jest zamieniany na zero. Encja nadpłaty jest domyślnie włączona dla nowych instalacji. W istniejących instalacjach może wymagać ręcznego włączenia. Niespójne lub niejednoznaczne dane rozliczeniowe skutkują niedostępnymi encjami zamiast niepotwierdzonego zadłużenia. Saldo zachowuje wartość liczbową portalu; do rozróżnienia zadłużenia i nadpłaty służą osobne encje. Nowe funkcje historii wymagają weryfikacji na rzeczywistym koncie. PDF, powiadomienia, statystyki kosztów zużycia, MFA i CAPTCHA nadal nie są obsługiwane.
+### v0.4.2
 
-## Historia (nowe w v0.2.0)
+- Naprawa sprawdzania typu totalCount w odczycie bieżących faktur (parametr type przesłaniał funkcję wbudowaną). Wartości logiczne nadal odrzucane.
+- Dodatkowe testy dodatniej kwoty, niepełnej odpowiedzi i nieprawidłowego licznika. Odczyt rzeczywistego konta wymaga potwierdzenia.
 
-- Taryfa, rodzaj umowy i faktury, czas ostatniej synchronizacji salda.
-- Faktury zwykłe i wpłaty od 1 stycznia poprzedniego roku do dnia synchronizacji; historia odświeżana co 24 godziny podczas aktualizacji salda (przy błędzie ponawiana przy kolejnej aktualizacji).
-- Ostatnia kwota i data, status ostatniej faktury, liczba pozycji, suma za bieżący i poprzedni rok. Ostatnie 12 pozycji dostępne w atrybutach sensorów liczby faktur/wpłat, bez numerów dokumentów i adresów.
-- Sumy faktur bez korekt według dat wystawienia, wpłaty według dat wpłat bez zwrotów i odpisów. Nie są to koszty przypisane do okresu zużycia ani pełny bilans rozliczeń.
-- Błędy opcjonalnej historii nie blokują odczytu salda. Brak lub niespójność danych oznacza niedostępne encje historii. Limit 1000 pozycji na źródło.
+### v0.4.1
 
-## Zestawienia miesięczne (v0.3.0)
+- Rozpoznawanie jednoznacznego komunikatu „Brak faktur” w tabeli wybranego płatnika, gdy portal nie udostępnia kontekstu API faktur. Brak kontekstu bez takiego komunikatu nadal jest błędem.
+- Obsługa odpowiedzi API z potwierdzonym totalCount=0 i pustym polem HTML.
+- Diagnostyka etapów odczytu bez danych konta. Wymaga potwierdzenia na rzeczywistym koncie.
+
+### v0.4.0 – faktury do zapłaty i zdarzenia
+
+- Pięć nowych sensorów: liczba pozycji faktur do zapłaty, suma pozycji, najwcześniejszy termin, liczba przeterminowanych pozycji oraz synchronizacja. Pozycje mogą obejmować raty; suma nie musi być równa saldu po rozliczeniu nadpłaty.
+- Zdarzenia HA `moj_tauron_new_open_invoice` oraz `moj_tauron_new_archive_invoice` (oddzielne źródła, nie należy traktować ich jako jednego deduplikowanego strumienia). Pierwszy udany odczyt każdego źródła ustanawia punkt odniesienia, nie generuje alertów za stare faktury. Skróty identyfikatorów przechowywane lokalnie per konfiguracja; zdarzenia emitowane po zapisie, więc awaria między zapisem a emisją może pominąć alert. Kwota w zdarzeniu archiwalnym to kwota brutto; w zdarzeniu bieżącym null, ponieważ pozycja może być ratą.
+- Nie wysyła automatycznie powiadomień. Użytkownik może skonfigurować automatyzację wyzwalaną wybranym zdarzeniem albo codziennie sprawdzać termin i dodatnią kwotę do zapłaty, z kontrolą dostępności i świeżości danych. Historia archiwalna odświeżana co 24 godziny, bieżące pozycje przy odczycie salda.
+- Wymaga testu na rzeczywistym koncie z nieopłaconą fakturą. Korekty i przypomnienia skonfigurowane na urządzenia nadal poza zakresem.
+
+### v0.3.2 – działający odczyt zużycia
+
+- Miesięczne zużycie odczytywane bezpośrednio z potwierdzonego endpointu GET Monthly w trybie porównania rocznego, po zalogowaniu i sprawdzeniu płatnika energii elektrycznej. Nie wymaga parsowania pośredniego linku do szczegółów.
+- Lista dozwolonych adresów pozostaje bez zmian. Odpowiedź spoza żądanego zakresu jest odrzucana. Działanie potwierdzono na rzeczywistym koncie w HA.
+
+### v0.3.1
+
+- Normalizacja wyłącznie znanych ścieżek GET historii zużycia (bez rozszerzania listy dozwolonych żądań), obsługa linków względnych i fragmentów.
+- Diagnostyka etapu pobierania zużycia bez logowania parametrów, identyfikatorów i ciasteczek. Przyczyna blokady z v0.3.0 nadal wymaga potwierdzenia na rzeczywistym HA.
+
+### v0.3.0 – zestawienia miesięczne
 
 - Status rozliczenia, sumy faktur bez korekt i wpłat za bieżący oraz poprzedni miesiąc; średnie za zakończone miesiące bieżącego roku (w tym miesiące bez dokumentów).
 - Miesięczne zestawienia w atrybutach sensorów liczby faktur i wpłat, przygotowane do wykresów.
@@ -41,39 +70,35 @@ Brak danych nie jest zamieniany na zero. Encja nadpłaty jest domyślnie włącz
 - Nie są to jeszcze statystyki długoterminowe HA, koszty przypisane do okresu zużycia ani pełne sumy z korektami. Nie obliczamy ceny kWh z niedopasowanych okresów.
 - Historia i zużycie aktualizowane nie częściej niż co 24 godziny przy udanym odczycie, niezależnie od salda.
 
-## v0.3.1
+### v0.2.0 – historia
 
-- Normalizacja wyłącznie znanych ścieżek GET historii zużycia (bez rozszerzania listy dozwolonych żądań), obsługa linków względnych i fragmentów.
-- Diagnostyka etapu pobierania zużycia bez logowania parametrów, identyfikatorów i ciasteczek. Przyczyna blokady z v0.3.0 nadal wymaga potwierdzenia na rzeczywistym HA.
+- Taryfa, rodzaj umowy i faktury, czas ostatniej synchronizacji salda.
+- Faktury zwykłe i wpłaty od 1 stycznia poprzedniego roku do dnia synchronizacji; historia odświeżana co 24 godziny podczas aktualizacji salda (przy błędzie ponawiana przy kolejnej aktualizacji).
+- Ostatnia kwota i data, status ostatniej faktury, liczba pozycji, suma za bieżący i poprzedni rok. Ostatnie 12 pozycji dostępne w atrybutach sensorów liczby faktur/wpłat, bez numerów dokumentów i adresów.
+- Sumy faktur bez korekt według dat wystawienia, wpłaty według dat wpłat bez zwrotów i odpisów. Nie są to koszty przypisane do okresu zużycia ani pełny bilans rozliczeń.
+- Błędy opcjonalnej historii nie blokują odczytu salda. Brak lub niespójność danych oznacza niedostępne encje historii. Limit 1000 pozycji na źródło.
 
-## v0.3.2
+### v0.1.x – podstawowe rozliczenia
 
-- Miesięczne zużycie odczytywane bezpośrednio z potwierdzonego endpointu GET Monthly w trybie porównania rocznego, po zalogowaniu i sprawdzeniu płatnika energii elektrycznej. Nie wymaga parsowania pośredniego linku do szczegółów.
-- Lista dozwolonych adresów pozostaje bez zmian. Odpowiedź spoza żądanego zakresu jest odrzucana. Działanie na rzeczywistym koncie wymaga potwierdzenia.
+- Saldo portalu, bieżące należności, zaległości, kwota do zapłaty i nadpłata (na podstawie znaków należności, not odsetkowych i oznaczeń salda).
+- Najbliższa płatność, termin, dni do terminu.
+- Wybór płatnika energii elektrycznej przy wielu umowach.
+- Aktualizacja co 6 godzin; ręczne odświeżanie z limitem 60 s.
+- Konfiguracja i ponowne uwierzytelnienie przez UI.
 
-## v0.4.0 – faktury do zapłaty i zdarzenia
+## Ograniczenia i interpretacja danych
 
-- Pięć nowych sensorów: liczba pozycji faktur do zapłaty, suma pozycji, najwcześniejszy termin, liczba przeterminowanych pozycji oraz synchronizacja. Pozycje mogą obejmować raty; suma nie musi być równa saldu po rozliczeniu nadpłaty.
-- Zdarzenia HA `moj_tauron_new_open_invoice` oraz `moj_tauron_new_archive_invoice` (oddzielne źródła, nie należy traktować ich jako jednego deduplikowanego strumienia). Pierwszy udany odczyt każdego źródła ustanawia punkt odniesienia, nie generuje alertów za stare faktury. Skróty identyfikatorów przechowywane lokalnie per konfiguracja; zdarzenia emitowane po zapisie, więc awaria między zapisem a emisją może pominąć alert. Kwota w zdarzeniu archiwalnym to kwota brutto; w zdarzeniu bieżącym null, ponieważ pozycja może być ratą.
-- Nie wysyła automatycznie powiadomień. Użytkownik może skonfigurować automatyzację wyzwalaną wybranym zdarzeniem albo codziennie sprawdzać termin i dodatnią kwotę do zapłaty, z kontrolą dostępności i świeżości danych. Historia archiwalna odświeżana co 24 godziny, bieżące pozycje przy odczycie salda.
-- Wymaga testu na rzeczywistym koncie z nieopłaconą fakturą. Korekty i przypomnienia skonfigurowane na urządzenia nadal poza zakresem.
-
-## v0.4.1
-
-- Rozpoznawanie jednoznacznego komunikatu „Brak faktur” w tabeli wybranego płatnika, gdy portal nie udostępnia kontekstu API faktur. Brak kontekstu bez takiego komunikatu nadal jest błędem.
-- Obsługa odpowiedzi API z potwierdzonym totalCount=0 i pustym polem HTML.
-- Diagnostyka etapów odczytu bez danych konta. Wymaga potwierdzenia na rzeczywistym koncie.
-
-## v0.4.2
-
-- Naprawa sprawdzania typu totalCount w odczycie bieżących faktur (parametr type przesłaniał funkcję wbudowaną). Wartości logiczne nadal odrzucane.
-- Dodatkowe testy dodatniej kwoty, niepełnej odpowiedzi i nieprawidłowego licznika. Odczyt rzeczywistego konta wymaga potwierdzenia.
+Brak danych nie jest zamieniany na zero. Niespójne lub niejednoznaczne dane rozliczeniowe skutkują niedostępnymi encjami zamiast niepotwierdzonego zadłużenia. Saldo zachowuje wartość liczbową portalu; do rozróżnienia zadłużenia i nadpłaty służą osobne encje. Encja nadpłaty jest domyślnie włączona dla nowych instalacji; starsze instalacje mogą wymagać jej ręcznego włączenia. Sumy faktur nie obejmują korekt i nie są przypisane do okresu zużycia. Integracja nie wykonuje wpłat i nie wysyła automatycznie powiadomień. PDF, MFA, CAPTCHA i statystyki długoterminowe HA pozostają poza zakresem.
 
 ## Bezpieczeństwo i prywatność
 
 HTTPS z weryfikacją TLS, jawna lista domen i ścieżek, blokowanie przekierowań ponawiających POST, brak plików cookies, ograniczenia pętli pobierania, synchronizacja operacji w wątku wykonawczym. Hasło jest zapisane w standardowym config entry HA, który nie jest szyfrowanym magazynem haseł. Integracja nie wykonuje wpłat. Ścisłe reguły mogą blokować legalne, nieznane przekierowania TAURON. Nie wyłączaj weryfikacji TLS ani nie rozszerzaj listy domen bez sprawdzenia.
 
 Nie udostępniaj loginu, hasła, cookies, faktur ani surowych logów w zgłoszeniach. W razie błędu nie ponawiaj logowania wielokrotnie. Zgłaszaj jedynie zanonimizowane informacje.
+
+## Instalacja ręczna (alternatywnie)
+
+Skopiuj wyłącznie katalog custom_components/moj_tauron do katalogu custom_components w konfiguracji HA, zrestartuj HA i dodaj integrację przez interfejs. Nie zastępuj całego katalogu custom_components.
 
 ## Testy offline
 
@@ -89,7 +114,7 @@ Usuń wpis integracji w HA, następnie usuń integrację przez HACS/Marketplace 
 
 ## Plan rozwoju
 
-Faktury i historia wpłat, miesięczne i roczne koszty, statystyki, powiadomienia i przypomnienia. Funkcje zostaną dodane po weryfikacji podstawowego połączenia.
+Weryfikacja faktur do zapłaty na rzeczywistym koncie, korekty faktur, automatyzacje powiadomień i przypomnień, statystyki długoterminowe oraz panel rozliczeń. Zachowanie zgodności z istniejącymi integracjami energetycznymi.
 
 ## Źródła i licencja
 
