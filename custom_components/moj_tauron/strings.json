@@ -31,5 +31,20 @@
       "flow_expired": "Configuration session expired.",
       "reauth_successful": "Password updated."
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Mój TAURON notifications",
+        "description": "Notifications appear in Home Assistant after successful sync, not on phones.",
+        "data": {
+          "notify_new_invoice": "New invoices (archive)",
+          "remind_7": "Remind 7 days before due date",
+          "remind_3": "Remind 3 days before due date",
+          "remind_1": "Remind 1 day before due date",
+          "notify_overdue": "Notify about overdue invoices"
+        }
+      }
+    }
   }
 }

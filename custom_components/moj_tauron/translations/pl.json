@@ -31,5 +31,20 @@
       "flow_expired": "Sesja konfiguracji wygasła.",
       "reauth_successful": "Zaktualizowano hasło."
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Powiadomienia Mój TAURON",
+        "description": "Powiadomienia pojawiają się w panelu Home Assistant po udanej synchronizacji. Nie są wysyłane na telefon.",
+        "data": {
+          "notify_new_invoice": "Nowe faktury (historia)",
+          "remind_7": "Przypomnienie 7 dni przed terminem",
+          "remind_3": "Przypomnienie 3 dni przed terminem",
+          "remind_1": "Przypomnienie 1 dzień przed terminem",
+          "notify_overdue": "Powiadomienie o przeterminowanych fakturach"
+        }
+      }
+    }
   }
 }

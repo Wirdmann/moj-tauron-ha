@@ -1,15 +1,18 @@
-# Mój TAURON HA – v0.4.2 (eksperymentalna)
+# Mój TAURON HA – v0.5.0 (eksperymentalna)
 
 Nieoficjalna integracja Mój TAURON dla Home Assistant. Projekt niezależny od TAURON, wyłącznie do odczytu danych. Minimalna deklarowana wersja HA: 2026.12.0.
 
-## Najnowsza wersja – v0.4.2
+## Najnowsza wersja – v0.5.0
 
-**Testy offline: zaliczone** na Pythonie 3.12, 3.13 i 3.14 ([wyniki GitHub Actions](https://github.com/Wirdmann/moj-tauron-ha/actions/runs/47874387384)).
+- Opcjonalne powiadomienia w panelu HA o nowych zwykłych fakturach z historii (sprawdzanej co 24 godziny), bez powiadomień przy pierwszym odczycie źródła.
+- Przypomnienia o pozycjach faktur w ciągu 7, 3 i 1 dnia oraz po terminie, tylko przy świeżych danych i potwierdzonym dodatnim saldzie do zapłaty; zaległości wymagają dodatkowo potwierdzonej kwoty przeterminowanej.
+- Konfiguracja przełącznikami w opcjach integracji, domyślnie wyłączona. Bez YAML i bez wysyłki na telefony.
+- Lokalna pamięć przypomnień i grupowanie alertów, bez powtarzania tego samego progu po restarcie. Po dłuższej przerwie wybierany jest najpilniejszy włączony próg; zapis przed wysłaniem oznacza możliwość pominięcia alertu przy awarii między tymi operacjami.
+- Zachowane dotychczasowe sensory i zdarzenia. Wymaga testu interfejsu HA i rzeczywistej nowej faktury.
 
-- Naprawa sprawdzania typu totalCount w odczycie bieżących faktur (parametr type przesłaniał funkcję wbudowaną). Wartości logiczne nadal odrzucane.
-- Dodatkowe testy dodatniej kwoty, niepełnej odpowiedzi i nieprawidłowego licznika. Odczyt rzeczywistego konta wymaga potwierdzenia.
+## Konfiguracja powiadomień
 
-Logowanie, saldo, nadpłata, historia faktur i wpłat oraz miesięczne i roczne zestawienia zużycia zostały sprawdzone na rzeczywistym koncie w HA. Nowa obsługa faktur do zapłaty w v0.4.2 nadal wymaga testu na rzeczywistym koncie, w tym z nieopłaconą fakturą.
+Ustawienia → Urządzenia i usługi → Mój TAURON HA → Konfiguruj. Włącz wybrane powiadomienia. Pojawiają się w panelu powiadomień Home Assistant po synchronizacji (standardowo co 6 godzin; faktury archiwalne co 24 godziny). Nie są to powiadomienia push. Stare powiadomienia można usunąć ręcznie. Kwota w przypomnieniu to potwierdzone saldo do zapłaty, nie suma rat. Zdarzenia bieżące i archiwalne pozostają oddzielne dla własnych automatyzacji. Nie włączaj równocześnie własnego alertu i wbudowanego dla tego samego źródła.
 
 ## Instalacja przez HACS / Marketplace
 
@@ -20,7 +23,7 @@ Logowanie, saldo, nadpłata, historia faktur i wpłat oraz miesięczne i roczne 
 5. Podaj dane wyłącznie w lokalnym interfejsie HA. Przed logowaniem zalecane jest szyfrowanie kopii zapasowych: hasło może znaleźć się w nieszyfrowanych backupach.
 6. Porównaj wszystkie kwoty i daty z oficjalnym portalem. Nie podejmuj decyzji o płatnościach na podstawie niezweryfikowanych encji.
 
-**Uwaga dotycząca wydań:** wcześniej utworzony tag v0.4.0 błędnie wskazuje kod v0.4.1, który nie zaliczył wszystkich testów. Nie instaluj tego wydania. Kod v0.4.2 (commit `951017d`) zaliczył testy offline; numerowane wydanie należy opublikować przed zaleceniem aktualizacji przez HACS.
+**Uwaga dotycząca wydań:** wcześniej utworzony tag v0.4.0 błędnie wskazuje kod v0.4.1, który nie zaliczył wszystkich testów. Nie instaluj tego wydania. Wydanie [v0.4.2](https://github.com/Wirdmann/moj-tauron-ha/releases/tag/v0.4.2) zostało opublikowane automatycznie po testach i potwierdzono odczyt pustej listy bieżących faktur na rzeczywistym koncie.
 
 ## Funkcje
 
@@ -33,6 +36,14 @@ Logowanie, saldo, nadpłata, historia faktur i wpłat oraz miesięczne i roczne 
 - Aktualizacja salda co 6 godzin; ręczne odświeżanie z limitem 60 s. Historia i zużycie odświeżane co 24 godziny przy udanym odczycie.
 
 ## Historia zmian (od najnowszej)
+
+### v0.5.0
+
+- Opcjonalne powiadomienia w panelu HA o nowych zwykłych fakturach z historii (sprawdzanej co 24 godziny), bez powiadomień przy pierwszym odczycie źródła.
+- Przypomnienia o pozycjach faktur w ciągu 7, 3 i 1 dnia oraz po terminie, tylko przy świeżych danych i potwierdzonym dodatnim saldzie do zapłaty; zaległości wymagają dodatkowo potwierdzonej kwoty przeterminowanej.
+- Konfiguracja przełącznikami w opcjach integracji, domyślnie wyłączona. Bez YAML i bez wysyłki na telefony.
+- Lokalna pamięć przypomnień i grupowanie alertów, bez powtarzania tego samego progu po restarcie. Po dłuższej przerwie wybierany jest najpilniejszy włączony próg; zapis przed wysłaniem oznacza możliwość pominięcia alertu przy awarii między tymi operacjami.
+- Zachowane dotychczasowe sensory i zdarzenia. Wymaga testu interfejsu HA i rzeczywistej nowej faktury.
 
 ### v0.4.2
 
@@ -88,7 +99,7 @@ Logowanie, saldo, nadpłata, historia faktur i wpłat oraz miesięczne i roczne 
 
 ## Ograniczenia i interpretacja danych
 
-Brak danych nie jest zamieniany na zero. Niespójne lub niejednoznaczne dane rozliczeniowe skutkują niedostępnymi encjami zamiast niepotwierdzonego zadłużenia. Saldo zachowuje wartość liczbową portalu; do rozróżnienia zadłużenia i nadpłaty służą osobne encje. Encja nadpłaty jest domyślnie włączona dla nowych instalacji; starsze instalacje mogą wymagać jej ręcznego włączenia. Sumy faktur nie obejmują korekt i nie są przypisane do okresu zużycia. Integracja nie wykonuje wpłat i nie wysyła automatycznie powiadomień. PDF, MFA, CAPTCHA i statystyki długoterminowe HA pozostają poza zakresem.
+Brak danych nie jest zamieniany na zero. Niespójne lub niejednoznaczne dane rozliczeniowe skutkują niedostępnymi encjami zamiast niepotwierdzonego zadłużenia. Saldo zachowuje wartość liczbową portalu; do rozróżnienia zadłużenia i nadpłaty służą osobne encje. Encja nadpłaty jest domyślnie włączona dla nowych instalacji; starsze instalacje mogą wymagać jej ręcznego włączenia. Sumy faktur nie obejmują korekt i nie są przypisane do okresu zużycia. Integracja nie wykonuje wpłat. Wbudowane powiadomienia są lokalne i wymagają włączenia. PDF, MFA, CAPTCHA i statystyki długoterminowe HA pozostają poza zakresem.
 
 ## Bezpieczeństwo i prywatność
 
@@ -114,7 +125,7 @@ Usuń wpis integracji w HA, następnie usuń integrację przez HACS/Marketplace 
 
 ## Plan rozwoju
 
-Weryfikacja faktur do zapłaty na rzeczywistym koncie, korekty faktur, automatyzacje powiadomień i przypomnień, statystyki długoterminowe oraz panel rozliczeń. Zachowanie zgodności z istniejącymi integracjami energetycznymi.
+Weryfikacja rzeczywistej nieopłaconej faktury i powiadomień, korekty faktur, powiadomienia push, statystyki długoterminowe oraz panel rozliczeń. Zachowanie zgodności z istniejącymi integracjami energetycznymi.
 
 ## Źródła i licencja
 

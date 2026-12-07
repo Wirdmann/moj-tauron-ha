@@ -1,10 +1,11 @@
 import hashlib
 import logging
 import voluptuous as vol
-from homeassistant.config_entries import ConfigFlow
+from homeassistant.config_entries import ConfigFlow, OptionsFlowWithReload
+from homeassistant.core import callback
 from homeassistant.const import CONF_USERNAME, CONF_PASSWORD
 from homeassistant.helpers import selector
-from .const import DOMAIN, CONF_PAYER
+from .const import DOMAIN, CONF_PAYER, NOTIFICATION_OPTIONS
 from .api import discover
 from .vendor_tauron import AuthenticationError
 
@@ -17,6 +18,11 @@ class TauronConfigFlow(ConfigFlow, domain=DOMAIN):
     VERSION = 1
     _credentials = None
     _payers = None
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry):
+        return TauronOptionsFlow()
 
     async def async_step_user(self, user_input=None):
         errors = {}
@@ -79,3 +85,14 @@ class TauronConfigFlow(ConfigFlow, domain=DOMAIN):
                 _LOGGER.warning("TAURON_DIAG config_result=failed type=%s", type(err).__name__)
                 errors["base"] = "cannot_connect"
         return self.async_show_form(step_id="reauth_confirm", data_schema=vol.Schema({vol.Required(CONF_PASSWORD): selector.TextSelector(selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD))}), errors=errors)
+
+
+class TauronOptionsFlow(OptionsFlowWithReload):
+    async def async_step_init(self, user_input=None):
+        if user_input is not None:
+            return self.async_create_entry(data={**self.config_entry.options, **user_input})
+        schema = vol.Schema({
+            vol.Required(key, default=self.config_entry.options.get(key, False)): bool
+            for key in NOTIFICATION_OPTIONS
+        })
+        return self.async_show_form(step_id="init", data_schema=schema)

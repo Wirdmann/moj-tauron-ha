@@ -138,6 +138,7 @@ class OpenInvoices:
     overdue_count: int
     rows: tuple
     documents: tuple
+    reminder_positions: tuple = ()
 
 def open_invoices(client, number, start, end, synced):
     records = client.get_open_invoices(number, type=OpenInvoiceType.INVOICE)
@@ -157,4 +158,5 @@ def open_invoices(client, number, start, end, synced):
                         rows[0].due_date if rows else None,
                         sum(r.due_date < end for r in rows),
                         tuple((r.due_date.isoformat(),str(r.amount_to_pay)) for r in rows[:20]),
-                        tuple(docs.values()))
+                        tuple(docs.values()),
+                        tuple((document_key(getattr(r, 'charge_id', None) or r.number), r.due_date) for r in rows))
