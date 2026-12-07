@@ -1,6 +1,6 @@
-# Mój TAURON HA – v0.1.0 (eksperymentalna)
+# Mój TAURON HA – v0.1.3 (eksperymentalna)
 
-Nieoficjalna integracja Mój TAURON dla Home Assistant. Projekt niezależny od TAURON, przeznaczony wyłącznie do odczytu danych. Pierwsza wersja testowa, jeszcze bez weryfikacji na rzeczywistym koncie i Home Assistant. Minimalna deklarowana wersja HA: 2026.12.0.
+Nieoficjalna integracja Mój TAURON dla Home Assistant. Projekt niezależny od TAURON, przeznaczony wyłącznie do odczytu danych. Wersja testowa. Logowanie i odczyt podstawowych danych zweryfikowano na Home Assistant, a poprawiona interpretacja nadpłaty wymaga ponownego testu. Minimalna deklarowana wersja HA: 2026.12.0.
 
 ## Instalacja testowa przez HACS / Marketplace
 
@@ -15,15 +15,15 @@ Nieoficjalna integracja Mój TAURON dla Home Assistant. Projekt niezależny od T
 
 Skopiuj wyłącznie katalog custom_components/moj_tauron do katalogu custom_components w konfiguracji HA, zrestartuj HA i dodaj integrację przez interfejs. Nie zastępuj całego katalogu custom_components.
 
-## Zakres wersji 0.1.0
+## Zakres wersji 0.1.3
 
-- Saldo portalu, bieżące należności, zaległości, kwota do zapłaty (dodatnie należności z sekcji Razem).
+- Saldo portalu, bieżące należności, zaległości, kwota do zapłaty i nadpłata (na podstawie znaków należności, not odsetkowych i oznaczeń salda).
 - Najbliższa płatność, termin, dni do terminu.
 - Wybór płatnika energii elektrycznej przy wielu umowach.
 - Aktualizacja co 6 godzin; ręczne odświeżanie z limitem 60 s.
 - Konfiguracja i ponowne uwierzytelnienie przez UI.
 
-Brak danych nie jest zamieniany na zero. Encja nadpłaty jest domyślnie wyłączona, ponieważ znak salda nie został zweryfikowany dla prawdziwego przypadku nadpłaty. Ta wersja nie obsługuje PDF, historii faktur i wpłat, powiadomień, statystyk, MFA ani CAPTCHA.
+Brak danych nie jest zamieniany na zero. Encja nadpłaty jest domyślnie włączona dla nowych instalacji. W istniejących instalacjach może wymagać ręcznego włączenia. Niespójne lub niejednoznaczne dane rozliczeniowe skutkują niedostępnymi encjami zamiast niepotwierdzonego zadłużenia. Saldo zachowuje wartość liczbową portalu; do rozróżnienia zadłużenia i nadpłaty służą osobne encje. Ta wersja nie obsługuje PDF, historii faktur i wpłat, powiadomień, statystyk, MFA ani CAPTCHA.
 
 ## Bezpieczeństwo i prywatność
 

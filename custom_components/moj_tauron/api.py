@@ -19,16 +19,43 @@ class Snapshot:
     credit: Decimal | None
 
 
+def _signed_receivable(section):
+    """Positive = debt; negative = credit. Displayed total can omit its sign."""
+    if section is None:
+        return None
+    net = section.receivable + section.interest_note
+    if abs(net) != abs(section.total):
+        return None
+    return net
+
+
 def make_snapshot(payer, balance):
     if payer.number != balance.payer_number:
         raise ParseError("payer mismatch")
-    # Positive receivables are confirmed by upstream fixtures. Do not infer the
-    # meaning of a negative balance until verified against a real credit case.
-    combined = balance.combined.total if balance.combined else None
-    payable = combined if combined is not None and combined >= 0 and balance.total >= 0 else None
-    return Snapshot(balance.total, balance.overdue.total if balance.overdue and balance.overdue.total >= 0 else None,
-                    balance.current.total if balance.current else None,
-                    payer.next_payment_amount, payer.next_payment_due, payable, None)
+    zero = Decimal(0)
+    net = _signed_receivable(balance.combined)
+    overdue_net = _signed_receivable(balance.overdue)
+    current_net = _signed_receivable(balance.current)
+    explicit_credit = balance.headline_credit or balance.headline_has_plus
+    # Require consistent amounts. A plus or Nadpłata denotes a credit,
+    # whereas the unsigned positive headline in the upstream debt fixture
+    # denotes a debt. Never use the headline magnitude as debt by itself.
+    valid = (net is not None and abs(net) == abs(balance.total)
+             and balance.total >= zero
+             and (not explicit_credit or net <= zero)
+             and (net >= zero or explicit_credit)
+             and (overdue_net is None or current_net is None
+                  or overdue_net + current_net == net))
+    if not valid:
+        payable = credit = overdue = current = None
+    else:
+        payable = max(net, zero)
+        credit = max(-net, zero)
+        overdue = max(overdue_net, zero) if overdue_net is not None else None
+        current = max(current_net, zero) if current_net is not None else None
+    # Keep Saldo in the portal's original numeric convention for compatibility.
+    return Snapshot(balance.total, overdue, current, payer.next_payment_amount,
+                    payer.next_payment_due, payable, credit)
 
 
 class Api:

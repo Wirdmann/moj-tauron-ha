@@ -62,7 +62,7 @@ def parse_pln(text: str | None) -> Decimal:
     """'1 234,56 zł' -> Decimal('1234.56'); '', '-', '---' -> 0."""
     if not text:
         return Decimal(0)
-    num = re.sub(r"[^\d,.\-]", "", text).replace(",", ".")
+    num = re.sub(r"[^\d,.\-]", "", text.replace("\u2212", "-")).replace(",", ".")
     if num.count(".") > 1:  # thousands separators
         head, _, tail = num.rpartition(".")
         num = head.replace(".", "") + "." + tail
@@ -419,6 +419,8 @@ def parse_balances(result_html: str) -> list[tuple[Balance, InvoicesContext | No
             overdue=_breakdown(_section_dl(details, "Przeterminowane")),
             current=_breakdown(_section_dl(details, "Bieżące")),
             combined=_breakdown(_section_dl(details, "Razem")),
+            headline_has_plus=text_of(headline[-1]).strip().startswith("+"),
+            headline_credit=bool(amount_col and re.search(r"\bnadpłata\b", text_of(amount_col), re.IGNORECASE)),
         )
         ctx = None
         inv = table.select_one("[data-invoices]") if table else None

@@ -124,6 +124,8 @@ class Balance(_Record):
     overdue: BalanceBreakdown | None  # "Przeterminowane"
     current: BalanceBreakdown | None  # "Bieżące"
     combined: BalanceBreakdown | None  # "Razem"
+    headline_has_plus: bool = False  # explicit credit indicator, not Decimal sign
+    headline_credit: bool = False  # "Nadpłata" label
 
 
 @dataclass

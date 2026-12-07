@@ -21,8 +21,6 @@ class TauronSensor(CoordinatorEntity, SensorEntity):
         self.key = key
         name, unit = FIELDS[key]
         self._attr_name = name
-        if key == "credit":
-            self._attr_entity_registry_enabled_default = False
         self._attr_unique_id = f"{entry.entry_id}_{key}"
         self._attr_native_unit_of_measurement = unit
         if unit == "PLN":
