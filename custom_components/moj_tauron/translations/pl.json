@@ -36,8 +36,11 @@
     "step": {
       "init": {
         "title": "Powiadomienia Mój TAURON",
-        "description": "Powiadomienia pojawiają się w panelu Home Assistant po udanej synchronizacji. Nie są wysyłane na telefon.",
+        "description": "Wybierz kanały i telefony z aplikacją Companion. Powiadomienia na telefon mogą zawierać kwotę należności. Wysyłka push jest domyślnie wyłączona.",
         "data": {
+          "notify_panel": "Panel powiadomień Home Assistant",
+          "notify_mobile": "Powiadomienia na telefony",
+          "mobile_targets": "Odbiorcy (urządzenia Companion App)",
           "notify_new_invoice": "Nowe faktury (historia)",
           "remind_7": "Przypomnienie 7 dni przed terminem",
           "remind_3": "Przypomnienie 3 dni przed terminem",
@@ -45,6 +48,10 @@
           "notify_overdue": "Powiadomienie o przeterminowanych fakturach"
         }
       }
+    },
+    "error": {
+      "invalid_mobile_targets": "Nieprawidłowi odbiorcy (maksymalnie 20).",
+      "no_mobile_targets": "Wybierz przynajmniej jedno dostępne urządzenie Companion App."
     }
   }
 }

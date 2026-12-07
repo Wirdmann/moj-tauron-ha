@@ -5,7 +5,9 @@ from homeassistant.config_entries import ConfigFlow, OptionsFlowWithReload
 from homeassistant.core import callback
 from homeassistant.const import CONF_USERNAME, CONF_PASSWORD
 from homeassistant.helpers import selector
-from .const import DOMAIN, CONF_PAYER, NOTIFICATION_OPTIONS
+from .const import (DOMAIN, CONF_PAYER, NOTIFICATION_OPTIONS, CONF_NOTIFY_PANEL,
+                    CONF_NOTIFY_MOBILE, CONF_MOBILE_TARGETS)
+from .mobile import available_targets, is_mobile_target
 from .api import discover
 from .vendor_tauron import AuthenticationError
 
@@ -89,10 +91,34 @@ class TauronConfigFlow(ConfigFlow, domain=DOMAIN):
 
 class TauronOptionsFlow(OptionsFlowWithReload):
     async def async_step_init(self, user_input=None):
+        options = self.config_entry.options
+        services = available_targets(self.hass.services.async_services().get("notify", {}))
+        previous = options.get(CONF_MOBILE_TARGETS, [])
+        previous = [t for t in previous if is_mobile_target(t)] if isinstance(previous, list) else []
+        choices = sorted(set(services) | set(previous))
+        errors = {}
         if user_input is not None:
-            return self.async_create_entry(data={**self.config_entry.options, **user_input})
-        schema = vol.Schema({
-            vol.Required(key, default=self.config_entry.options.get(key, False)): bool
+            chosen = user_input.get(CONF_MOBILE_TARGETS, [])
+            if (not isinstance(chosen, list) or len(chosen) > 20
+                    or any(t not in choices for t in chosen)):
+                errors["base"] = "invalid_mobile_targets"
+            elif user_input.get(CONF_NOTIFY_MOBILE) and not set(chosen).intersection(services):
+                errors["base"] = "no_mobile_targets"
+            else:
+                return self.async_create_entry(data={**options, **user_input,
+                    CONF_MOBILE_TARGETS: sorted(set(chosen))})
+        defaults = user_input if user_input is not None else options
+        fields = {
+            vol.Required(CONF_NOTIFY_PANEL, default=defaults.get(CONF_NOTIFY_PANEL, True)): bool,
+            vol.Required(CONF_NOTIFY_MOBILE, default=defaults.get(CONF_NOTIFY_MOBILE, False)): bool,
+            vol.Optional(CONF_MOBILE_TARGETS, default=defaults.get(CONF_MOBILE_TARGETS, previous)):
+                selector.SelectSelector(selector.SelectSelectorConfig(
+                    options=[{"value": t, "label": t.removeprefix("mobile_app_").replace("_", " ")
+                              + (" (offline)" if t not in services else "")} for t in choices],
+                    multiple=True, mode=selector.SelectSelectorMode.DROPDOWN)),
+        }
+        fields.update({
+            vol.Required(key, default=defaults.get(key, False)): bool
             for key in NOTIFICATION_OPTIONS
         })
-        return self.async_show_form(step_id="init", data_schema=schema)
+        return self.async_show_form(step_id="init", data_schema=vol.Schema(fields), errors=errors)

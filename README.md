@@ -1,18 +1,20 @@
-# Mój TAURON HA – v0.6.0 (eksperymentalna)
+# Mój TAURON HA – v0.7.0 (eksperymentalna)
 
 Nieoficjalna integracja Mój TAURON dla Home Assistant. Projekt niezależny od TAURON, wyłącznie do odczytu danych. Minimalna deklarowana wersja HA: 2026.12.0.
 
-## Najnowsza wersja – v0.6.0
+## Najnowsza wersja – v0.7.0
 
-- Automatyczne usuwanie własnego przypomnienia o płatności po świeżym, spójnym odczycie zerowych należności, zaległości i pustej listy pozycji do zapłaty (również przy nadpłacie).
-- Aktualizacja istniejącego przypomnienia przy częściowej spłacie: aktualna kwota do zapłaty, liczba pozycji i najwcześniejszy termin. Ręcznie zamknięte przypomnienie nie wraca bez nowego progu.
-- Przy braku danych, nieaktualnej synchronizacji lub sprzecznych informacjach przypomnienie pozostaje bez zmian. Powiadomienia o nowych fakturach są niezależne.
-- Aktualizacja istniejącego powiadomienia korzysta z dostępnego w HA wewnętrznego odczytu powiadomień; jeżeli przyszła wersja HA go zmieni, odświeżanie istniejącego alertu może nie działać. Usuwanie po ID i nowe alerty korzystają z publicznych usług.
-- Siedem dodatkowych testów offline. Wymaga weryfikacji faktycznego zachowania panelu HA oraz rzeczywistej spłaty. Powiadomienia push pozostają poza zakresem.
+- Wybór kanału: panel HA, telefony lub oba; lista odbiorców wykrywana z dostępnych usług notify.mobile_app_*. Wysyłka na telefony domyślnie wyłączona, dotychczasowe opcje zachowane.
+- Przycisk „Wyślij powiadomienie testowe” (46. encja), wyłącznie do wybranych kanałów. Test nie zawiera danych finansowych.
+- Przypomnienia push mają tag per konfiguracja; kolejny próg zastępuje poprzedni alert. Po potwierdzonym rozliczeniu wysyłana jest komenda clear_notification tylko do wcześniej powiadamianych, nadal wybranych odbiorców. Nie ma gwarancji usunięcia na urządzeniu (ograniczenia Android/iOS).
+- Aktualizacja częściowej wpłaty bez nowego progu nadal działa w panelu HA; na telefonach treść zmienia się przy kolejnym progu, aby nie odtwarzać ręcznie zamkniętego alertu.
+- Obsługa nieosiągalnych odbiorców i sześć dodatkowych testów offline. Wymaga testu rzeczywistej aplikacji Companion i interfejsu HA.
 
 ## Konfiguracja powiadomień
 
-Ustawienia → Urządzenia i usługi → Mój TAURON HA → Konfiguruj. Włącz wybrane powiadomienia. Pojawiają się w panelu powiadomień Home Assistant po synchronizacji (standardowo co 6 godzin; faktury archiwalne co 24 godziny). Nie są to powiadomienia push. Przypomnienia o płatnościach są automatycznie usuwane po potwierdzonym rozliczeniu; można je również zamknąć ręcznie. Przy rozbieżności salda i listy faktur integracja nie usuwa alertu. Powiadomienia o nowych fakturach pozostają do ręcznego zamknięcia. Kwota w przypomnieniu to potwierdzone saldo do zapłaty, nie suma rat. Zdarzenia bieżące i archiwalne pozostają oddzielne dla własnych automatyzacji. Nie włączaj równocześnie własnego alertu i wbudowanego dla tego samego źródła.
+Ustawienia → Urządzenia i usługi → Mój TAURON HA → Konfiguruj. Wybierz panel HA i/lub powiadomienia na telefony oraz konkretne urządzenia z zarejestrowaną aplikacją Companion. Push jest domyślnie wyłączony. Włącz rodzaje alertów i zapisz. Przycisk testowy w urządzeniu integracji wysyła neutralny komunikat do wybranych kanałów, bez zmiany historii i progów przypomnień. Pomyślne wywołanie usługi nie gwarantuje dostarczenia na urządzenie.
+
+Powiadomienia o płatności mogą zawierać kwotę należności i termin; mogą pojawiać się na ekranie blokady i przechodzić przez infrastrukturę powiadomień aplikacji Companion. Wybieraj tylko zaufane urządzenia. Automatyczne usuwanie działa przez [tag i clear_notification](https://companion.home-assistant.io/docs/notifications/notifications-basic/#clearing); może wymagać niedawnego użycia aplikacji. Nie usuwamy innych alertów ani alertów z urządzeń już odznaczonych. Nieudana komenda usunięcia jest ponawiana przy kolejnej poprawnej synchronizacji, jeżeli odbiorca nadal jest wybrany. Po wyłączeniu telefonu stare powiadomienia usuń ręcznie. Powiadomienia o nowych fakturach pozostają do ręcznego zamknięcia. Faktury archiwalne odświeżane są co 24 godziny. Nie włączaj równocześnie własnego alertu i wbudowanego dla tego samego źródła.
 
 ## Instalacja przez HACS / Marketplace
 
@@ -36,6 +38,14 @@ Ustawienia → Urządzenia i usługi → Mój TAURON HA → Konfiguruj. Włącz 
 - Aktualizacja salda co 6 godzin; ręczne odświeżanie z limitem 60 s. Historia i zużycie odświeżane co 24 godziny przy udanym odczycie.
 
 ## Historia zmian (od najnowszej)
+
+### v0.7.0
+
+- Wybór kanału: panel HA, telefony lub oba; lista odbiorców wykrywana z dostępnych usług notify.mobile_app_*. Wysyłka na telefony domyślnie wyłączona, dotychczasowe opcje zachowane.
+- Przycisk „Wyślij powiadomienie testowe” (46. encja), wyłącznie do wybranych kanałów. Test nie zawiera danych finansowych.
+- Przypomnienia push mają tag per konfiguracja; kolejny próg zastępuje poprzedni alert. Po potwierdzonym rozliczeniu wysyłana jest komenda clear_notification tylko do wcześniej powiadamianych, nadal wybranych odbiorców. Nie ma gwarancji usunięcia na urządzeniu (ograniczenia Android/iOS).
+- Aktualizacja częściowej wpłaty bez nowego progu nadal działa w panelu HA; na telefonach treść zmienia się przy kolejnym progu, aby nie odtwarzać ręcznie zamkniętego alertu.
+- Obsługa nieosiągalnych odbiorców i sześć dodatkowych testów offline. Wymaga testu rzeczywistej aplikacji Companion i interfejsu HA.
 
 ### v0.6.0
 
@@ -107,7 +117,7 @@ Ustawienia → Urządzenia i usługi → Mój TAURON HA → Konfiguruj. Włącz 
 
 ## Ograniczenia i interpretacja danych
 
-Brak danych nie jest zamieniany na zero. Niespójne lub niejednoznaczne dane rozliczeniowe skutkują niedostępnymi encjami zamiast niepotwierdzonego zadłużenia. Saldo zachowuje wartość liczbową portalu; do rozróżnienia zadłużenia i nadpłaty służą osobne encje. Encja nadpłaty jest domyślnie włączona dla nowych instalacji; starsze instalacje mogą wymagać jej ręcznego włączenia. Sumy faktur nie obejmują korekt i nie są przypisane do okresu zużycia. Integracja nie wykonuje wpłat. Wbudowane powiadomienia są lokalne i wymagają włączenia. PDF, MFA, CAPTCHA i statystyki długoterminowe HA pozostają poza zakresem.
+Brak danych nie jest zamieniany na zero. Niespójne lub niejednoznaczne dane rozliczeniowe skutkują niedostępnymi encjami zamiast niepotwierdzonego zadłużenia. Saldo zachowuje wartość liczbową portalu; do rozróżnienia zadłużenia i nadpłaty służą osobne encje. Encja nadpłaty jest domyślnie włączona dla nowych instalacji; starsze instalacje mogą wymagać jej ręcznego włączenia. Sumy faktur nie obejmują korekt i nie są przypisane do okresu zużycia. Integracja nie wykonuje wpłat. Powiadomienia wymagają włączenia; push może zawierać dane finansowe i korzystać z infrastruktury Companion App. PDF, MFA, CAPTCHA i statystyki długoterminowe HA pozostają poza zakresem.
 
 ## Bezpieczeństwo i prywatność
 
@@ -133,7 +143,7 @@ Usuń wpis integracji w HA, następnie usuń integrację przez HACS/Marketplace 
 
 ## Plan rozwoju
 
-Weryfikacja rzeczywistej nieopłaconej faktury i powiadomień, korekty faktur, powiadomienia push, statystyki długoterminowe oraz panel rozliczeń. Zachowanie zgodności z istniejącymi integracjami energetycznymi.
+Weryfikacja rzeczywistej nieopłaconej faktury i powiadomień, korekty faktur, dalsza weryfikacja push, statystyki długoterminowe oraz panel rozliczeń. Zachowanie zgodności z istniejącymi integracjami energetycznymi.
 
 ## Źródła i licencja
 

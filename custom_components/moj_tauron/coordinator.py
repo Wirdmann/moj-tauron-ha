@@ -5,6 +5,8 @@ from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from .const import CONF_PAYER, DOMAIN, CONF_NEW_INVOICE
 from .reminders import plan_reminders, payment_notification
+from .mobile import selected_targets, panel_enabled, mobile_payload, deliver
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.components import persistent_notification
 from homeassistant.helpers.storage import Store
 from .tracking import observe
@@ -22,6 +24,8 @@ class TauronCoordinator(DataUpdateCoordinator):
         self.options = dict(entry.options)
         self.reminder_store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.reminders")
         self.reminder_seen = None
+        self.mobile_store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.mobile_alerts")
+        self.mobile_pending = None
         self.store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.documents")
         self.seen = None
 
@@ -71,9 +75,10 @@ class TauronCoordinator(DataUpdateCoordinator):
         # Events from both sources remain available for custom automations.
         archived = [payload for event, payload in events if event == f"{DOMAIN}_new_archive_invoice"]
         if archived and self.options.get(CONF_NEW_INVOICE):
-            await self._notify("new", "Mój TAURON – nowe faktury",
-                               f"Liczba nowych faktur: {len(archived)}. "
-                               "Sprawdź historię faktur w integracji lub w portalu Mój TAURON.")
+            title = "Mój TAURON – nowe faktury"
+            message = (f"Liczba nowych faktur: {len(archived)}. "
+                       "Sprawdź historię faktur w integracji lub w portalu Mój TAURON.")
+            await self._broadcast("new", title, message)
 
     async def _notify(self, kind, title, message):
         await self.hass.services.async_call(
@@ -81,6 +86,60 @@ class TauronCoordinator(DataUpdateCoordinator):
             {"title": title, "message": message,
              "notification_id": f"{DOMAIN}_{self.entry_id}_{kind}"},
             blocking=True)
+
+    async def _push(self, kind, title, message, targets, *, clear=False):
+        result = await deliver(self.hass.services.async_call, targets,
+                               self.hass.services.async_services().get("notify", {}),
+                               mobile_payload(self.entry_id, kind, title, message, clear=clear))
+        if result[1]:
+            _LOGGER.warning("TAURON_DIAG mobile_notify failures=%s", len(result[1]))
+        return result
+
+    async def _broadcast(self, kind, title, message):
+        panel = panel_enabled(self.options)
+        targets = selected_targets(self.options)
+        panel_ok = False
+        if panel:
+            try:
+                await self._notify(kind, title, message)
+                panel_ok = True
+            except Exception:
+                _LOGGER.warning("TAURON_DIAG panel_notify failed")
+        sent, failed = await self._push(kind, title, message, targets)
+        return panel_ok, sent, failed, panel
+
+    async def async_test_notification(self):
+        if not panel_enabled(self.options) and not selected_targets(self.options):
+            raise HomeAssistantError("Włącz kanał powiadomień i wybierz odbiorców.")
+        panel_ok, sent, failed, panel = await self._broadcast(
+            "test", "Mój TAURON – test powiadomień",
+            "To powiadomienie testowe. Nie oznacza nowej faktury ani należności.")
+        if failed or (panel and not panel_ok):
+            raise HomeAssistantError("Nie wszystkie wybrane kanały przyjęły test. Sprawdź ustawienia Companion App.")
+
+    async def _maintain_mobile_payment(self, data, now, today, groups):
+        if self.mobile_pending is None:
+            saved = await self.mobile_store.async_load()
+            if saved is not None and (not isinstance(saved, list) or
+                    any(not isinstance(t, str) for t in saved)):
+                raise ValueError("invalid mobile alert storage")
+            self.mobile_pending = set(saved or [])
+        targets = set(selected_targets(self.options))
+        # Never send anything, including clear commands, to deselected targets.
+        pending = self.mobile_pending & targets
+        action, message = payment_notification(data, now, today, groups, None)
+        if action == "dismiss" and pending:
+            sent, _ = await self._push("payment", "", "", pending, clear=True)
+            pending.difference_update(sent)
+        elif action == "create" and groups and targets:
+            # Store recipients first so a crash after sending cannot orphan a tag.
+            pending.update(targets)
+            await self.mobile_store.async_save(sorted(pending))
+            self.mobile_pending = set(pending)
+            await self._push("payment", "Mój TAURON – przypomnienie o płatności", message, targets)
+        if pending != self.mobile_pending:
+            await self.mobile_store.async_save(sorted(pending))
+            self.mobile_pending = pending
 
     async def _payment_reminders(self, data):
         if self.reminder_seen is None:
@@ -113,5 +172,6 @@ class TauronCoordinator(DataUpdateCoordinator):
             await self.hass.services.async_call(
                 "persistent_notification", "dismiss",
                 {"notification_id": notification_id}, blocking=True)
-        elif action == "create":
+        elif action == "create" and panel_enabled(self.options):
             await self._notify("payment", "Mój TAURON – przypomnienie o płatności", message)
+        await self._maintain_mobile_payment(data, now, today, groups)

@@ -4,7 +4,7 @@ from homeassistant.helpers.device_registry import DeviceInfo, DeviceEntryType
 from .const import DOMAIN
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    async_add_entities([RefreshButton(entry)])
+    async_add_entities([RefreshButton(entry), TestNotificationButton(entry)])
 
 class RefreshButton(CoordinatorEntity, ButtonEntity):
     _attr_name = "Odśwież dane"
@@ -19,3 +19,14 @@ class RefreshButton(CoordinatorEntity, ButtonEntity):
         return True
     async def async_press(self):
         await self.coordinator.async_request_refresh()
+
+
+class TestNotificationButton(RefreshButton):
+    _attr_name = "Wyślij powiadomienie testowe"
+    _attr_icon = "mdi:bell-check"
+    def __init__(self, entry):
+        super().__init__(entry)
+        self._attr_unique_id = f"{entry.entry_id}_test_notification"
+
+    async def async_press(self):
+        await self.coordinator.async_test_notification()

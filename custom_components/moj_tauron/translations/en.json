@@ -36,8 +36,11 @@
     "step": {
       "init": {
         "title": "Mój TAURON notifications",
-        "description": "Notifications appear in Home Assistant after successful sync, not on phones.",
+        "description": "Choose channels and Companion devices. Phone alerts may include outstanding amounts. Push is disabled by default.",
         "data": {
+          "notify_panel": "Home Assistant notification panel",
+          "notify_mobile": "Mobile notifications",
+          "mobile_targets": "Recipients (Companion App devices)",
           "notify_new_invoice": "New invoices (archive)",
           "remind_7": "Remind 7 days before due date",
           "remind_3": "Remind 3 days before due date",
@@ -45,6 +48,10 @@
           "notify_overdue": "Notify about overdue invoices"
         }
       }
+    },
+    "error": {
+      "invalid_mobile_targets": "Invalid recipients (maximum 20).",
+      "no_mobile_targets": "Select at least one available Companion App device."
     }
   }
 }
