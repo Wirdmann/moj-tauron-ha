@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 import requests
 from requests.adapters import BaseAdapter
-from moj_tauron.secure_client import ReadOnlySession, SecureTauronClient, SecurityError, checked_url
+from moj_tauron.secure_client import ReadOnlySession, SecureTauronClient, SecurityError, checked_url, energy_get_url, blocked_url_details
 from moj_tauron.vendor_tauron import parsers, ParseError
 
 BASE = 'https://moj.tauron.pl'
@@ -41,6 +41,26 @@ class SecurityTests(unittest.TestCase):
         checked_url('GET', BASE + '/Home/Pages/Pulpit')
         checked_url('POST', BASE + '/api/sitecore/EbokInvoiceList/LoadMoreInvoicesProducts')
         checked_url('POST', ACTION)
+
+    def test_energy_known_relative_routes(self):
+        for path in ("/api/sitecore/EnergyConsumption/Monthly",
+                     "api/sitecore/EnergyConsumption/Monthly",
+                     "/api/sitecore/energyconsumption/monthly/#chart"):
+            self.assertEqual(energy_get_url(path), BASE + "/api/sitecore/EnergyConsumption/Monthly")
+        self.assertEqual(energy_get_url("historia-odczytow-licznika-prad/szczegoly?cid=fake#tab"),
+                         BASE + "/Home/Pages/historia-odczytow-licznika-prad/szczegoly?cid=fake")
+
+    def test_energy_unknown_routes_still_blocked(self):
+        for path in ("https://evil.invalid/api/sitecore/EnergyConsumption/Monthly",
+                     "http://moj.tauron.pl/api/sitecore/EnergyConsumption/Monthly",
+                     "https://user@moj.tauron.pl/api/sitecore/EnergyConsumption/Monthly",
+                     "/api/sitecore/EnergyConsumption/Export", "/unknown"):
+            with self.subTest(path=path), self.assertRaises(SecurityError):
+                energy_get_url(path)
+
+    def test_diagnostic_never_exposes_unknown_path_or_query(self):
+        self.assertEqual(blocked_url_details(BASE + "/private-fake?token=fake#secret"),
+                         ("portal", "unknown", True))
 
     def test_bad_origins(self):
         for url in ('http://moj.tauron.pl/', 'https://moj.tauron.pl.evil.invalid/',

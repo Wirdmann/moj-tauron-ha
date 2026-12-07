@@ -1,6 +1,6 @@
 """Experimental read-only TAURON transport. No Home Assistant installation yet."""
 import logging
-from urllib.parse import urlsplit, urljoin
+from urllib.parse import urlsplit, urljoin, urlunsplit
 
 import requests
 
@@ -55,6 +55,49 @@ def checked_url(method: str, url: str) -> tuple[str, str]:
     raise SecurityError("Niedozwolona domena, metoda lub ścieżka TAURON")
 
 
+ENERGY_LIST = "/Home/Pages/historia-odczytow-licznika-prad"
+ENERGY_DETAIL = ENERGY_LIST + "/szczegoly"
+ENERGY_GET_PATHS = frozenset({ENERGY_LIST, ENERGY_DETAIL,
+    "/api/sitecore/EnergyConsumption/Monthly",
+    "/api/sitecore/EnergyConsumption/ByPoint",
+    "/api/sitecore/EnergyConsumption/ByPointAndZone"})
+
+
+def energy_get_url(path: str) -> str:
+    """Resolve only known read-only energy routes to their canonical HTTPS URL.
+    Browser-relative links and fragments must not broaden the network allowlist.
+    Unknown paths, foreign origins, userinfo and nonstandard ports stay blocked.
+    """
+    base = "https://" + PORTAL
+    for parent in (base + "/", base + ENERGY_LIST, base + ENERGY_DETAIL):
+        try:
+            u = urlsplit(urljoin(parent, path))
+            if (u.scheme != "https" or u.hostname != PORTAL
+                    or u.username is not None or u.password is not None
+                    or u.port not in (None, 443)):
+                continue
+            canonical = next((p for p in ENERGY_GET_PATHS
+                              if u.path.rstrip("/").lower() == p.lower()), None)
+            if canonical:
+                return urlunsplit(("https", PORTAL, canonical, u.query, ""))
+        except (ValueError, TypeError):
+            continue
+    raise SecurityError("Nieznany adres odczytu energii")
+
+
+def blocked_url_details(url: str) -> tuple[str, str, bool]:
+    """Only log static route classifications, never arbitrary paths or parameters."""
+    try:
+        u = urlsplit(url)
+        origin = "portal" if u.hostname == PORTAL else "login" if u.hostname == LOGIN else "other"
+        known = next((p for p in GET_PATHS | POST_PATHS | {LOGIN_PATH, AUTH_PATH, "/login"}
+                      if u.path.rstrip("/").lower() == p.rstrip("/").lower()), None)
+        route = known if known else "unknown"
+        return origin, route, bool(u.fragment)
+    except (ValueError, TypeError):
+        return "invalid", "unknown", False
+
+
 class ReadOnlySession(requests.Session):
     """Checks the prepared request before every actual network dispatch."""
     def __init__(self):
@@ -74,13 +117,9 @@ class ReadOnlySession(requests.Session):
             try:
                 checked_url(request.method, request.url)
             except SecurityError:
-                try:
-                    host = urlsplit(request.url).hostname
-                    origin = "portal" if host == PORTAL else "login" if host == LOGIN else "other"
-                except (ValueError, TypeError):
-                    origin = "invalid"
-                _LOGGER.warning("TAURON_DIAG policy_block origin=%s method=%s redirect_hop=%d",
-                                origin, request.method if request.method in ("GET", "POST") else "other", hop)
+                origin, route, fragment = blocked_url_details(request.url)
+                _LOGGER.warning("TAURON_DIAG policy_block origin=%s method=%s redirect_hop=%d route=%s fragment=%s",
+                                origin, request.method if request.method in ("GET", "POST") else "other", hop, route, fragment)
                 raise
             if hop and request.method != "GET":
                 raise SecurityError("Przekierowanie ponawiające zapis zostało zablokowane")
@@ -108,6 +147,45 @@ class SecureTauronClient(TauronClient):
     """Vendor SDK with a restrictive transport; no file-based sessions."""
     def __init__(self, username: str, password: str):
         super().__init__(username, password, session=ReadOnlySession(), timeout=20)
+
+    def _energy_context(self, payer):
+        # Do not let a relative detail link be resolved against the site root
+        # when it actually refers to the current page.
+        from .vendor_tauron.client import PAGE_ENERGY
+        from .vendor_tauron import ParseError
+        p = self.get_payer(payer)
+        stage = "list"
+        try:
+            links = {}
+            for html in self._list_rows(PAGE_ENERGY):
+                links.update(parsers.parse_energy_detail_links(html))
+            stage = "detail_link"
+            url = links.get(p.number)
+            if url is None:
+                raise ParseError("energy detail link missing")
+            url = energy_get_url(url)
+            if urlsplit(url).path != ENERGY_DETAIL:
+                raise SecurityError("Nieprawidłowa ścieżka szczegółów energii")
+            stage = "detail_page"
+            ctx = parsers.parse_energy_context(self._get_html(url))
+            stage = "monthly_link"
+            monthly = energy_get_url(ctx.monthly_url)
+            if urlsplit(monthly).path != "/api/sitecore/EnergyConsumption/Monthly":
+                raise SecurityError("Nieprawidłowa ścieżka miesięcznego zużycia")
+            # Use canonical, confirmed endpoint; the API receives its own
+            # billing number/date parameters from the parsed context.
+            from dataclasses import replace
+            return replace(ctx, monthly_url=monthly)
+        except Exception as err:
+            _LOGGER.warning("TAURON_DIAG energy_stage=%s type=%s", stage, type(err).__name__)
+            raise
+
+    def get_monthly_consumption(self, *args, **kwargs):
+        try:
+            return super().get_monthly_consumption(*args, **kwargs)
+        except Exception as err:
+            _LOGGER.warning("TAURON_DIAG energy_stage=monthly_read type=%s", type(err).__name__)
+            raise
 
     def save_session(self):
         # Deliberately disable even if session_file was set later.
