@@ -1,4 +1,4 @@
-# Mój TAURON HA – v0.4.0 (eksperymentalna)
+# Mój TAURON HA – v0.4.1 (eksperymentalna)
 
 Nieoficjalna integracja Mój TAURON dla Home Assistant. Projekt niezależny od TAURON, przeznaczony wyłącznie do odczytu danych. Wersja testowa. Logowanie, nadpłatę i podstawową historię zweryfikowano na HA. Nowe zestawienia miesięczne i zużycie wymagają testu na rzeczywistym koncie. Minimalna deklarowana wersja HA: 2026.12.0.
 
@@ -15,7 +15,7 @@ Nieoficjalna integracja Mój TAURON dla Home Assistant. Projekt niezależny od T
 
 Skopiuj wyłącznie katalog custom_components/moj_tauron do katalogu custom_components w konfiguracji HA, zrestartuj HA i dodaj integrację przez interfejs. Nie zastępuj całego katalogu custom_components.
 
-## Zakres wersji 0.4.0
+## Zakres wersji 0.4.1
 
 - Saldo portalu, bieżące należności, zaległości, kwota do zapłaty i nadpłata (na podstawie znaków należności, not odsetkowych i oznaczeń salda).
 - Najbliższa płatność, termin, dni do terminu.
@@ -57,6 +57,12 @@ Brak danych nie jest zamieniany na zero. Encja nadpłaty jest domyślnie włącz
 - Zdarzenia HA `moj_tauron_new_open_invoice` oraz `moj_tauron_new_archive_invoice` (oddzielne źródła, nie należy traktować ich jako jednego deduplikowanego strumienia). Pierwszy udany odczyt każdego źródła ustanawia punkt odniesienia, nie generuje alertów za stare faktury. Skróty identyfikatorów przechowywane lokalnie per konfiguracja; zdarzenia emitowane po zapisie, więc awaria między zapisem a emisją może pominąć alert. Kwota w zdarzeniu archiwalnym to kwota brutto; w zdarzeniu bieżącym null, ponieważ pozycja może być ratą.
 - Nie wysyła automatycznie powiadomień. Użytkownik może skonfigurować automatyzację wyzwalaną wybranym zdarzeniem albo codziennie sprawdzać termin i dodatnią kwotę do zapłaty, z kontrolą dostępności i świeżości danych. Historia archiwalna odświeżana co 24 godziny, bieżące pozycje przy odczycie salda.
 - Wymaga testu na rzeczywistym koncie z nieopłaconą fakturą. Korekty i przypomnienia skonfigurowane na urządzenia nadal poza zakresem.
+
+## v0.4.1
+
+- Rozpoznawanie jednoznacznego komunikatu „Brak faktur” w tabeli wybranego płatnika, gdy portal nie udostępnia kontekstu API faktur. Brak kontekstu bez takiego komunikatu nadal jest błędem.
+- Obsługa odpowiedzi API z potwierdzonym totalCount=0 i pustym polem HTML.
+- Diagnostyka etapów odczytu bez danych konta. Wymaga potwierdzenia na rzeczywistym koncie.
 
 ## Bezpieczeństwo i prywatność
 

@@ -410,7 +410,21 @@ class TauronClient:
         page_size: int = 50,
     ) -> list[OpenInvoice]:
         """Unpaid documents (``EbokInvoices/GetInvoices``), all pages."""
-        ctx = self._invoices_context(payer)
+        payer_number = self.get_payer(payer).number
+        matches = [(b, ctx) for b, ctx in self._invoice_rows(payer_number)
+                   if b.payer_number == payer_number]
+        if len(matches) != 1:
+            log.warning("TAURON_DIAG open_invoice_stage=payer_context")
+            raise ParseError("missing or duplicate open invoice payer")
+        balance, ctx = matches[0]
+        if ctx is None:
+            if balance.no_open_invoices:
+                return []
+            log.warning("TAURON_DIAG open_invoice_stage=missing_context")
+            raise ParseError("open invoice context missing without explicit empty marker")
+        if ctx.contractor_number != payer_number or not ctx.checksum:
+            log.warning("TAURON_DIAG open_invoice_stage=invalid_context")
+            raise ParseError("invalid open invoice context")
         base: dict[str, Any] = {"contractorNumber": ctx.contractor_number, "checkSum": ctx.checksum}
         if ctx.source_id:
             base["sourceId"] = ctx.source_id
@@ -435,13 +449,20 @@ class TauronClient:
             if not isinstance(res, dict) or res.get("status") != "OK":
                 raise ApiError("GetInvoices failed")
             total = res.get("totalCount")
-            if type(total) is not int or not 0 <= total <= 1000 or not isinstance(res.get("html"), str):
+            if type(total) is not int or not 0 <= total <= 1000:
+                log.warning("TAURON_DIAG open_invoice_stage=invalid_count")
+                raise ParseError("invalid open invoice count")
+            html = res.get("html")
+            if html is None and total == 0:
+                html = ""
+            if not isinstance(html, str):
+                log.warning("TAURON_DIAG open_invoice_stage=invalid_html")
                 raise ParseError("invalid open invoice page")
             if expected is None:
                 expected = total
             if total != expected:
                 raise ParseError("open invoice total changed")
-            batch = parsers.parse_open_invoices(res["html"])
+            batch = parsers.parse_open_invoices(html)
             for item in batch:
                 key = item.charge_id or item.number
                 if not key or key in seen:

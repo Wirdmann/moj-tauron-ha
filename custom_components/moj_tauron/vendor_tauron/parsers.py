@@ -424,6 +424,10 @@ def parse_balances(result_html: str) -> list[tuple[Balance, InvoicesContext | No
         )
         ctx = None
         inv = table.select_one("[data-invoices]") if table else None
+        if table is not None and inv is None:
+            # Accept only an explicit visible empty-list text in this payer table.
+            balance.no_open_invoices = any(" ".join(str(t).split()).casefold() == "brak faktur"
+                                           for t in table.stripped_strings)
         if inv is not None:
             excel = table.select_one("[data-download-excel-url]") if table else None
             inst = table.select_one(".installment-schedule-wrapper[data-api-url]") if table else None

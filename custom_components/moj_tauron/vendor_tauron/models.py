@@ -126,6 +126,7 @@ class Balance(_Record):
     combined: BalanceBreakdown | None  # "Razem"
     headline_has_plus: bool = False  # explicit credit indicator, not Decimal sign
     headline_credit: bool = False  # "Nadpłata" label
+    no_open_invoices: bool = False  # explicit empty marker in this payer table
 
 
 @dataclass
