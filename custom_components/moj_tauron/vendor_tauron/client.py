@@ -449,7 +449,7 @@ class TauronClient:
             if not isinstance(res, dict) or res.get("status") != "OK":
                 raise ApiError("GetInvoices failed")
             total = res.get("totalCount")
-            if type(total) is not int or not 0 <= total <= 1000:
+            if not isinstance(total, int) or isinstance(total, bool) or not 0 <= total <= 1000:
                 log.warning("TAURON_DIAG open_invoice_stage=invalid_count")
                 raise ParseError("invalid open invoice count")
             html = res.get("html")

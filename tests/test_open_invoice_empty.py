@@ -41,3 +41,25 @@ class EmptyOpenInvoiceTests(unittest.TestCase):
         self.assertEqual(self.read(html,{"status":"OK","totalCount":0,"html":None}),([],1))
         with self.assertRaises(ParseError):
             self.read(html,{"status":"OK","totalCount":1,"html":None})
+
+    def test_invalid_api_counts(self):
+        html = row("12345678",'<div data-invoices data-contractor-number="12345678" data-contractor-number-checksum="fake"></div>')
+        for count in (True, False, "0", -1, 1001, None):
+            with self.subTest(count=count), self.assertRaises(ParseError):
+                self.read(html,{"status":"OK","totalCount":count,"html":""})
+
+    def test_positive_api_invoice(self):
+        html = row("12345678",'<div data-invoices data-contractor-number="12345678" data-contractor-number-checksum="fake"></div>')
+        body = ('<tr><td><a>FAKE/01</a><div>Faktura</div></td>'
+                '<td>01.12.2026</td><td>-</td><td>21.12.2026</td>'
+                '<td><span class="amount">123,45 zł</span></td></tr>')
+        result, calls = self.read(html,{"status":"OK","totalCount":1,"html":body})
+        self.assertEqual(calls,1)
+        self.assertEqual(len(result),1)
+        self.assertEqual(str(result[0].amount_to_pay),"123.45")
+        self.assertEqual(result[0].due_date.isoformat(),"2026-12-21")
+
+    def test_nonempty_count_with_empty_html(self):
+        html = row("12345678",'<div data-invoices data-contractor-number="12345678" data-contractor-number-checksum="fake"></div>')
+        with self.assertRaises(ParseError):
+            self.read(html,{"status":"OK","totalCount":1,"html":""})

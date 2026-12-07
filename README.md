@@ -1,4 +1,4 @@
-# Mój TAURON HA – v0.4.1 (eksperymentalna)
+# Mój TAURON HA – v0.4.2 (eksperymentalna)
 
 Nieoficjalna integracja Mój TAURON dla Home Assistant. Projekt niezależny od TAURON, przeznaczony wyłącznie do odczytu danych. Wersja testowa. Logowanie, nadpłatę i podstawową historię zweryfikowano na HA. Nowe zestawienia miesięczne i zużycie wymagają testu na rzeczywistym koncie. Minimalna deklarowana wersja HA: 2026.12.0.
 
@@ -15,7 +15,7 @@ Nieoficjalna integracja Mój TAURON dla Home Assistant. Projekt niezależny od T
 
 Skopiuj wyłącznie katalog custom_components/moj_tauron do katalogu custom_components w konfiguracji HA, zrestartuj HA i dodaj integrację przez interfejs. Nie zastępuj całego katalogu custom_components.
 
-## Zakres wersji 0.4.1
+## Zakres wersji 0.4.2
 
 - Saldo portalu, bieżące należności, zaległości, kwota do zapłaty i nadpłata (na podstawie znaków należności, not odsetkowych i oznaczeń salda).
 - Najbliższa płatność, termin, dni do terminu.
@@ -63,6 +63,11 @@ Brak danych nie jest zamieniany na zero. Encja nadpłaty jest domyślnie włącz
 - Rozpoznawanie jednoznacznego komunikatu „Brak faktur” w tabeli wybranego płatnika, gdy portal nie udostępnia kontekstu API faktur. Brak kontekstu bez takiego komunikatu nadal jest błędem.
 - Obsługa odpowiedzi API z potwierdzonym totalCount=0 i pustym polem HTML.
 - Diagnostyka etapów odczytu bez danych konta. Wymaga potwierdzenia na rzeczywistym koncie.
+
+## v0.4.2
+
+- Naprawa sprawdzania typu totalCount w odczycie bieżących faktur (parametr type przesłaniał funkcję wbudowaną). Wartości logiczne nadal odrzucane.
+- Dodatkowe testy dodatniej kwoty, niepełnej odpowiedzi i nieprawidłowego licznika. Odczyt rzeczywistego konta wymaga potwierdzenia.
 
 ## Bezpieczeństwo i prywatność
 
