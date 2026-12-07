@@ -1,2 +1,52 @@
-# moj-tauron-ha
-Integracja Mój TAURON dla Home Assistant
+# Mój TAURON HA – v0.1.0 (eksperymentalna)
+
+Nieoficjalna integracja Mój TAURON dla Home Assistant. Projekt niezależny od TAURON, przeznaczony wyłącznie do odczytu danych. Pierwsza wersja testowa, jeszcze bez weryfikacji na rzeczywistym koncie i Home Assistant. Minimalna deklarowana wersja HA: 2026.12.0.
+
+## Instalacja testowa przez HACS / Marketplace
+
+1. Dodaj https://github.com/Wirdmann/moj-tauron-ha jako niestandardowe repozytorium integracji.
+2. Pobierz integrację Mój TAURON HA z gałęzi main (do czasu opublikowania wersjonowanych wydań).
+3. Zrestartuj Home Assistant.
+4. W Ustawienia → Urządzenia i usługi → Dodaj integrację wybierz Mój TAURON HA.
+5. Podaj dane wyłącznie w lokalnym interfejsie HA. Przed logowaniem zalecane jest szyfrowanie kopii zapasowych: hasło może znaleźć się w nieszyfrowanych backupach.
+6. Porównaj wszystkie kwoty i daty z oficjalnym portalem. Nie podejmuj decyzji o płatnościach na podstawie niezweryfikowanych encji.
+
+## Instalacja ręczna (alternatywnie)
+
+Skopiuj wyłącznie katalog custom_components/moj_tauron do katalogu custom_components w konfiguracji HA, zrestartuj HA i dodaj integrację przez interfejs. Nie zastępuj całego katalogu custom_components.
+
+## Zakres wersji 0.1.0
+
+- Saldo portalu, bieżące należności, zaległości, kwota do zapłaty (dodatnie należności z sekcji Razem).
+- Najbliższa płatność, termin, dni do terminu.
+- Wybór płatnika energii elektrycznej przy wielu umowach.
+- Aktualizacja co 6 godzin; ręczne odświeżanie z limitem 60 s.
+- Konfiguracja i ponowne uwierzytelnienie przez UI.
+
+Brak danych nie jest zamieniany na zero. Encja nadpłaty jest domyślnie wyłączona, ponieważ znak salda nie został zweryfikowany dla prawdziwego przypadku nadpłaty. Ta wersja nie obsługuje PDF, historii faktur i wpłat, powiadomień, statystyk, MFA ani CAPTCHA.
+
+## Bezpieczeństwo i prywatność
+
+HTTPS z weryfikacją TLS, jawna lista domen i ścieżek, blokowanie przekierowań ponawiających POST, brak plików cookies, ograniczenia pętli pobierania, synchronizacja operacji w wątku wykonawczym. Hasło jest zapisane w standardowym config entry HA, który nie jest szyfrowanym magazynem haseł. Integracja nie wykonuje wpłat. Ścisłe reguły mogą blokować legalne, nieznane przekierowania TAURON. Nie wyłączaj weryfikacji TLS ani nie rozszerzaj listy domen bez sprawdzenia.
+
+Nie udostępniaj loginu, hasła, cookies, faktur ani surowych logów w zgłoszeniach. W razie błędu nie ponawiaj logowania wielokrotnie. Zgłaszaj jedynie zanonimizowane informacje.
+
+## Testy offline
+
+Zainstaluj requests i beautifulsoup4 w osobnym środowisku testowym. Uruchom:
+
+    PYTHONPATH=custom_components python -m unittest discover -s tests -v
+
+Testy wykorzystują fikcyjny transport i przykładowe dane upstream (nie dane użytkownika). Nie obejmują działania HA Core, rzeczywistej sieci ani konta.
+
+## Odinstalowanie
+
+Usuń wpis integracji w HA, następnie usuń integrację przez HACS/Marketplace i zrestartuj HA. Przy instalacji ręcznej usuń jedynie katalog moj_tauron.
+
+## Plan rozwoju
+
+Faktury i historia wpłat, miesięczne i roczne koszty, statystyki, powiadomienia i przypomnienia. Funkcje zostaną dodane po weryfikacji podstawowego połączenia.
+
+## Źródła i licencja
+
+Licencja MIT. Wykorzystano bibliotekę [tauron-api 0.1.0](https://github.com/grelade/tauron-api), autor Jacek Grela, MIT. Oryginalna licencja w custom_components/moj_tauron/vendor_tauron/LICENSE. Zmiany lokalne w parsers.py i client.py, ograniczony transport w secure_client.py. [Energa24HA](https://github.com/kolegainformatyk/energa24HA) jako wzorzec architektury; nie kopiowano jego kodu.

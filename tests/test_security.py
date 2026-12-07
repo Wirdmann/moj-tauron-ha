@@ -1,0 +1,109 @@
+import unittest
+from decimal import Decimal
+from unittest.mock import patch
+
+import requests
+from requests.adapters import BaseAdapter
+from moj_tauron.secure_client import ReadOnlySession, SecureTauronClient, SecurityError, checked_url
+from moj_tauron.vendor_tauron import parsers, ParseError
+
+BASE = 'https://moj.tauron.pl'
+LOGIN = 'https://logowanie.tauron.pl/realms/ext/protocol/cas/login'
+ACTION = 'https://logowanie.tauron.pl/realms/ext/login-actions/authenticate'
+
+class FakeAdapter(BaseAdapter):
+    def __init__(self, routes):
+        self.routes = routes
+        self.calls = []
+    def send(self, request, **kwargs):
+        self.calls.append((request.method, request.url))
+        status, headers, body = self.routes[(request.method, request.url)]
+        r = requests.Response()
+        r.status_code = status
+        r.headers.update(headers)
+        r.url = request.url
+        r.request = request
+        r._content = body.encode()
+        r._content_consumed = True
+        return r
+    def close(self):
+        pass
+
+class SecurityTests(unittest.TestCase):
+    def client(self, routes):
+        c = SecureTauronClient('test@example.invalid', 'fake-password')
+        a = FakeAdapter(routes)
+        c.session.mount('https://', a)
+        self.addCleanup(c.close)
+        return c, a
+
+    def test_allowed(self):
+        checked_url('GET', BASE + '/Home/Pages/Pulpit')
+        checked_url('POST', BASE + '/api/sitecore/EbokInvoiceList/LoadMoreInvoicesProducts')
+        checked_url('POST', ACTION)
+
+    def test_bad_origins(self):
+        for url in ('http://moj.tauron.pl/', 'https://moj.tauron.pl.evil.invalid/',
+                    'https://evil.invalid/', 'https://user@moj.tauron.pl/',
+                    'https://moj.tauron.pl:444/', 'https://moj.tauron.pl/#x'):
+            with self.subTest(url=url), self.assertRaises(SecurityError):
+                checked_url('GET', url)
+
+    def test_write_and_unknown_endpoints(self):
+        for method, path in [('POST','/api/sitecore/EbokShortListPP/SetName'),
+                             ('GET','/api/sitecore/Home/LogOut'),
+                             ('GET','/api/sitecore/EbokArchiveDocuments/GetDocumentImage'),
+                             ('POST','/Home/Pages/Pulpit'), ('GET','/unknown')]:
+            with self.subTest(path=path), self.assertRaises(SecurityError):
+                checked_url(method, BASE + path)
+
+    def test_normal_login(self):
+        c,a = self.client({('GET',BASE+'/'):(302,{'Location':LOGIN},''),
+            ('GET',LOGIN):(200,{},f'<form id="kc-form-login" action="{ACTION}"></form>'),
+            ('POST',ACTION):(302,{'Location':BASE+'/?ticket=fake'},''),
+            ('GET',BASE+'/?ticket=fake'):(200,{},'ok')})
+        c.login()
+        self.assertTrue(c._logged_in)
+        self.assertEqual(len(a.calls),4)
+
+    def test_malicious_form(self):
+        c,a = self.client({('GET',BASE+'/'):(302,{'Location':LOGIN},''),
+            ('GET',LOGIN):(200,{},'<form id="kc-form-login" action="https://evil.invalid/"></form>')})
+        with self.assertRaises(SecurityError): c.login()
+        self.assertEqual(len(a.calls),2)
+
+    def test_redirect_to_foreign_domain(self):
+        c,a = self.client({('GET',BASE+'/'):(302,{'Location':'https://evil.invalid/'},'')})
+        with self.assertRaises(SecurityError): c.login()
+        self.assertEqual(len(a.calls),1)
+
+    def test_redirect_repeating_post(self):
+        c,a = self.client({('GET',BASE+'/'):(302,{'Location':LOGIN},''),
+            ('GET',LOGIN):(200,{},f'<form id="kc-form-login" action="{ACTION}"></form>'),
+            ('POST',ACTION):(307,{'Location':ACTION},'')})
+        with self.assertRaises(SecurityError): c.login()
+        self.assertEqual(len(a.calls),3)
+
+    def test_tls_and_proxy(self):
+        c,a = self.client({})
+        for kwargs in ({'verify':False}, {'proxies':{'https':'http://evil.invalid'}}):
+            with self.assertRaises(SecurityError): c.session.get(BASE+'/',**kwargs)
+        self.assertEqual(a.calls,[])
+
+    def test_memory_only(self):
+        c,a = self.client({})
+        self.assertIsNone(c.session_file)
+        c.session.cookies.set('test','fake')
+        c.close()
+        self.assertFalse(c.session.cookies)
+
+    def test_missing_balance_fails(self):
+        # A recognized payer row with the monetary field missing.
+        html='<div class="invoice-row">Numer adresata: 12345678</div>'
+        with self.assertRaises(ParseError): parsers.parse_balances(html)
+
+    def test_valid_balance(self):
+        html='<div class="invoice-row">Numer adresata: 12345678<div class="amount-column"><span class="amount">150,96 zł</span></div></div>'
+        self.assertEqual(parsers.parse_balances(html)[0][0].total,Decimal('150.96'))
+
+if __name__ == '__main__': unittest.main()

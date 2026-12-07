@@ -1,0 +1,35 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to Mój TAURON",
+        "data": {
+          "username": "Username",
+          "password": "Password"
+        }
+      },
+      "payer": {
+        "title": "Choose payer",
+        "data": {
+          "payer": "Payer"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Sign in again",
+        "data": {
+          "password": "Password"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Sign-in failed or an additional step is required.",
+      "cannot_connect": "Could not retrieve data securely.",
+      "no_payers": "No electricity payer found."
+    },
+    "abort": {
+      "already_configured": "Already configured.",
+      "flow_expired": "Configuration session expired.",
+      "reauth_successful": "Password updated."
+    }
+  }
+}

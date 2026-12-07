@@ -1,0 +1,35 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Połącz z Mój TAURON",
+        "data": {
+          "username": "Login",
+          "password": "Hasło"
+        }
+      },
+      "payer": {
+        "title": "Wybierz płatnika",
+        "data": {
+          "payer": "Płatnik"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Ponowne logowanie",
+        "data": {
+          "password": "Hasło"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Nie udało się zalogować lub portal wymaga dodatkowego kroku.",
+      "cannot_connect": "Nie udało się bezpiecznie pobrać danych.",
+      "no_payers": "Nie znaleziono płatnika energii elektrycznej."
+    },
+    "abort": {
+      "already_configured": "Integracja jest już skonfigurowana.",
+      "flow_expired": "Sesja konfiguracji wygasła.",
+      "reauth_successful": "Zaktualizowano hasło."
+    }
+  }
+}
