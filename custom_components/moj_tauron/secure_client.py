@@ -1,10 +1,13 @@
 """Experimental read-only TAURON transport. No Home Assistant installation yet."""
+import logging
 from urllib.parse import urlsplit, urljoin
 
 import requests
 
 from .vendor_tauron import TauronClient, AuthenticationError
 from .vendor_tauron import parsers
+
+_LOGGER = logging.getLogger(__name__)
 
 PORTAL = "moj.tauron.pl"
 LOGIN = "logowanie.tauron.pl"
@@ -68,10 +71,26 @@ class ReadOnlySession(requests.Session):
         kwargs.update(verify=True, proxies={}, allow_redirects=False)
         history = []
         for hop in range(self.max_redirects + 1):
-            checked_url(request.method, request.url)
+            try:
+                checked_url(request.method, request.url)
+            except SecurityError:
+                try:
+                    host = urlsplit(request.url).hostname
+                    origin = "portal" if host == PORTAL else "login" if host == LOGIN else "other"
+                except (ValueError, TypeError):
+                    origin = "invalid"
+                _LOGGER.warning("TAURON_DIAG policy_block origin=%s method=%s redirect_hop=%d",
+                                origin, request.method if request.method in ("GET", "POST") else "other", hop)
+                raise
             if hop and request.method != "GET":
                 raise SecurityError("Przekierowanie ponawiające zapis zostało zablokowane")
-            response = super().send(request, **kwargs)
+            try:
+                response = super().send(request, **kwargs)
+            except requests.RequestException as err:
+                _LOGGER.warning("TAURON_DIAG transport_error type=%s hop=%d", type(err).__name__, hop)
+                raise
+            if response.status_code >= 400:
+                _LOGGER.warning("TAURON_DIAG http_status=%d hop=%d", response.status_code, hop)
             if not follow or not response.is_redirect:
                 response.history = history
                 return response
@@ -106,6 +125,7 @@ class SecureTauronClient(TauronClient):
         self.session.cookies.clear()
         if not self.username or not self.password:
             raise AuthenticationError("Brak danych logowania")
+        self.diagnostic_stage = "initial_get"
         r = self.session.get(self.base_url + "/", timeout=self.timeout)
         r.raise_for_status()
         host, path = checked_url("GET", r.url)
@@ -113,9 +133,11 @@ class SecureTauronClient(TauronClient):
         # Require a recognized login form. Unexpected login flows fail closed.
         if host != LOGIN or path != LOGIN_PATH or form is None or not form.get("action"):
             raise AuthenticationError("Nie rozpoznano formularza logowania TAURON")
+        self.diagnostic_stage = "validate_form_action"
         action = urljoin(r.url, str(form["action"]))
         if checked_url("POST", action) != (LOGIN, AUTH_PATH):
             raise SecurityError("Niedozwolony adres formularza logowania")
+        self.diagnostic_stage = "credential_post"
         r = self.session.post(action, data={"username": self.username,
             "password": self.password, "credentialId": ""}, timeout=self.timeout)
         r.raise_for_status()
@@ -123,10 +145,19 @@ class SecureTauronClient(TauronClient):
             self.session.cookies.clear()
             raise AuthenticationError("Logowanie nie powiodło się lub wymaga dodatkowego kroku")
         self._logged_in = True
+        self.diagnostic_stage = "authenticated"
 
     def probe(self):
         """Confirm that authenticated payer data is available, not only a redirect."""
-        payers = self.get_payers(refresh=True)
+        self.diagnostic_stage = "payer_fetch"
+        try:
+            self._ensure_login()
+            self.diagnostic_stage = "payer_fetch"
+            payers = self.get_payers(refresh=True)
+        except Exception as err:
+            _LOGGER.warning("TAURON_DIAG stage=%s type=%s", self.diagnostic_stage, type(err).__name__)
+            raise
         if not payers:
+            _LOGGER.warning("TAURON_DIAG stage=payer_fetch result=no_payers")
             raise AuthenticationError("Nie znaleziono danych płatnika po logowaniu")
         return payers

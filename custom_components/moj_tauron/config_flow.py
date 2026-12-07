@@ -1,4 +1,5 @@
 import hashlib
+import logging
 import voluptuous as vol
 from homeassistant.config_entries import ConfigFlow
 from homeassistant.const import CONF_USERNAME, CONF_PASSWORD
@@ -6,6 +7,8 @@ from homeassistant.helpers import selector
 from .const import DOMAIN, CONF_PAYER
 from .api import discover
 from .vendor_tauron import AuthenticationError
+
+_LOGGER = logging.getLogger(__name__)
 
 SCHEMA = vol.Schema({vol.Required(CONF_USERNAME): str,
     vol.Required(CONF_PASSWORD): selector.TextSelector(selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD))})
@@ -23,8 +26,10 @@ class TauronConfigFlow(ConfigFlow, domain=DOMAIN):
             try:
                 payers = await self.hass.async_add_executor_job(discover, username, password)
             except AuthenticationError:
+                _LOGGER.warning("TAURON_DIAG config_result=authentication_failed")
                 errors["base"] = "invalid_auth"
-            except Exception:
+            except Exception as err:
+                _LOGGER.warning("TAURON_DIAG config_result=failed type=%s", type(err).__name__)
                 errors["base"] = "cannot_connect"
             else:
                 if not payers:
@@ -68,7 +73,9 @@ class TauronConfigFlow(ConfigFlow, domain=DOMAIN):
                 else:
                     return self.async_update_reload_and_abort(entry, data_updates={CONF_PASSWORD: password})
             except AuthenticationError:
+                _LOGGER.warning("TAURON_DIAG config_result=authentication_failed")
                 errors["base"] = "invalid_auth"
-            except Exception:
+            except Exception as err:
+                _LOGGER.warning("TAURON_DIAG config_result=failed type=%s", type(err).__name__)
                 errors["base"] = "cannot_connect"
         return self.async_show_form(step_id="reauth_confirm", data_schema=vol.Schema({vol.Required(CONF_PASSWORD): selector.TextSelector(selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD))}), errors=errors)
