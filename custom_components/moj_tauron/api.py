@@ -28,6 +28,19 @@ class Snapshot:
     synced: datetime | None = None
     invoices: history.History | None = None
     payments: history.History | None = None
+    energy: history.Energy | None = None
+
+    @property
+    def settlement_status(self):
+        if self.payable is None or self.credit is None or self.overdue is None:
+            return None
+        if self.overdue > 0:
+            return "Zaległość"
+        if self.payable > 0:
+            return "Do zapłaty"
+        if self.credit > 0:
+            return "Nadpłata"
+        return "Rozliczone"
 
 
 def _signed_receivable(section):
@@ -78,6 +91,7 @@ class Api:
         self.closed = False
         self.history_cache = {}
         self.history_attempts = {}
+        self.history_periods = {}
 
     def list_payers(self):
         with self.lock:
@@ -102,10 +116,10 @@ class Api:
             today = synced.astimezone(ZoneInfo("Europe/Warsaw")).date()
             start = date(today.year - 1, 1, 1)
             summaries = {}
-            for name, fetch in (("invoices", history.invoices), ("payments", history.payments)):
+            for name, fetch in (("invoices", history.invoices), ("payments", history.payments), ("energy", history.energy)):
                 cache = self.history_cache.get(name)
                 attempt = self.history_attempts.get(name)
-                same_period = cache is not None and cache.start == start
+                same_period = cache is not None and self.history_periods.get(name) == start
                 if attempt is None or now - attempt >= (86400 if same_period else 900) or (cache is not None and not same_period):
                     self.history_attempts[name] = now
                     try:
@@ -115,7 +129,8 @@ class Api:
                         _LOGGER.warning("TAURON_DIAG history=%s type=%s", name, type(err).__name__)
                         cache = None
                     self.history_cache[name] = cache
-                summaries[name] = cache if cache is not None and cache.start == start else None
+                    self.history_periods[name] = start
+                summaries[name] = cache if cache is not None and self.history_periods.get(name) == start else None
             self.last_snapshot = replace(snapshot, tariff=payer.tariff, contract=payer.contract,
                                          invoice_delivery=payer.invoice_delivery, synced=synced, **summaries)
             return self.last_snapshot

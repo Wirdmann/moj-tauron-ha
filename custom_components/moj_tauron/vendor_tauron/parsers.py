@@ -822,14 +822,13 @@ def parse_meter_points(data: Any) -> list[MeterPoint]:
 
 def parse_monthly(data: Any) -> list[MonthlyConsumption]:
     """EnergyConsumption/Monthly JSON."""
-    return [
-        MonthlyConsumption(
-            year=int(m["Year"]),
-            month=int(m["Month"]),
-            consumption=to_decimal(m.get("ConsumptionTotal")) or Decimal(0),
-        )
-        for m in _check_energy(data)
-    ]
+    out = []
+    for m in _check_energy(data):
+        value = to_decimal(m.get("ConsumptionTotal"))
+        if value is None:
+            continue  # no reading is not zero consumption
+        out.append(MonthlyConsumption(year=int(m["Year"]), month=int(m["Month"]), consumption=value))
+    return out
 
 
 def merge_payers(*lists: Iterable[Payer]) -> list[Payer]:

@@ -17,6 +17,10 @@ class History:
     year_total: Decimal
     previous_year_total: Decimal
     rows: tuple
+    monthly: tuple = ()
+    month_total: Decimal = Decimal(0)
+    previous_month_total: Decimal = Decimal(0)
+    monthly_average: Decimal | None = None
 
 def collect_pages(fetch, key):
     """Reject incomplete/repeated pages rather than silently undercounting."""
@@ -49,10 +53,25 @@ def summarize(rows, *, start, end, synced, date_of, amount_of, status_of):
     year = end.year
     def total(y):
         return sum((amount_of(r) for r in rows if date_of(r).year == y), Decimal(0))
+    # Include months with no documents as zero, but never months outside the fetched range.
+    totals = {}
+    y, m = start.year, start.month
+    while (y, m) <= (end.year, end.month):
+        totals[(y,m)] = Decimal(0)
+        y, m = (y+1, 1) if m == 12 else (y, m+1)
+    for row in rows:
+        day = date_of(row)
+        totals[(day.year,day.month)] += amount_of(row)
+    previous = (end.year-1,12) if end.month == 1 else (end.year,end.month-1)
+    # Average of completed calendar months in this year, not average invoice.
+    completed = [value for (y,m),value in totals.items() if y == year and m < end.month]
+    average = (sum(completed,Decimal(0))/len(completed)).quantize(Decimal("0.01")) if completed else None
+    monthly = tuple((f"{y:04d}-{m:02d}",str(v)) for (y,m),v in totals.items())
     preview = tuple((date_of(r).isoformat(), str(amount_of(r)), status_of(r)) for r in rows[:12])
     return History(synced, start, end, len(rows), amount_of(latest) if latest is not None else None,
                    date_of(latest) if latest is not None else None,
-                   status_of(latest) if latest is not None else None, total(year), total(year-1), preview)
+                   status_of(latest) if latest is not None else None, total(year), total(year-1), preview,
+                   monthly, totals[(end.year,end.month)], totals.get(previous,Decimal(0)), average)
 
 def invoices(client, number, start, end, synced):
     docs = collect_pages(lambda **kw: client.get_documents(number, date_from=start, date_to=end, **kw),
@@ -73,3 +92,33 @@ def payments(client, number, start, end, synced):
     return summarize(rows, start=start, end=end, synced=synced,
                      date_of=lambda d: d.date, amount_of=lambda d: d.amount,
                      status_of=lambda d: "Wpłata")
+
+@dataclass(frozen=True)
+class Energy:
+    synced: datetime
+    rows: tuple
+    month_total: Decimal | None
+    previous_month_total: Decimal | None
+    year_reported: Decimal | None
+    previous_year_reported: Decimal | None
+    months_reported: int
+    previous_months_reported: int
+
+def energy(client, number, start, end, synced):
+    records = client.get_monthly_consumption(number, years=list(range(start.year,end.year+1)))
+    months = {}
+    for row in records:
+        key = (row.year,row.month)
+        if not 1 <= row.month <= 12 or not (start.year,start.month) <= key <= (end.year,end.month):
+            raise ParseError("energy month outside range")
+        if key in months or not row.consumption.is_finite() or row.consumption < 0:
+            raise ParseError("duplicate or invalid energy month")
+        months[key] = row.consumption
+    previous = (end.year-1,12) if end.month == 1 else (end.year,end.month-1)
+    def values(year):
+        return [v for (y,m),v in months.items() if y == year]
+    current, last = values(end.year), values(end.year-1)
+    return Energy(synced,tuple((f"{y:04d}-{m:02d}",str(v)) for (y,m),v in sorted(months.items())),
+                  months.get((end.year,end.month)),months.get(previous),
+                  sum(current,Decimal(0)) if current else None,sum(last,Decimal(0)) if last else None,
+                  len(current),len(last))
