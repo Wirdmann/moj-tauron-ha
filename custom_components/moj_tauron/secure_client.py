@@ -1,5 +1,7 @@
 """Experimental read-only TAURON transport. No Home Assistant installation yet."""
 import logging
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 from urllib.parse import urlsplit, urljoin, urlunsplit
 
 import requests
@@ -180,11 +182,38 @@ class SecureTauronClient(TauronClient):
             _LOGGER.warning("TAURON_DIAG energy_stage=%s type=%s", stage, type(err).__name__)
             raise
 
-    def get_monthly_consumption(self, *args, **kwargs):
+    def get_monthly_consumption(self, payer=None, *, years=None, date_from=None, date_to=None):
+        """Read the confirmed year-to-year endpoint for an authenticated electricity payer."""
+        from .vendor_tauron import ParseError
+        from .vendor_tauron.client import _months_ago
+        stage = "monthly_payer"
         try:
-            return super().get_monthly_consumption(*args, **kwargs)
+            self._ensure_login()
+            p = self.get_payer(payer)
+            if p.medium.strip().casefold() != "prąd" or not p.number.isascii() or not p.number.isdecimal():
+                raise ParseError("invalid electricity payer")
+            today = datetime.now(ZoneInfo("Europe/Warsaw")).date()
+            earliest = _months_ago(72, today)
+            if not years or date_from is not None or date_to is not None:
+                raise ParseError("year-to-year mode required")
+            if any(type(y) is not int or not earliest.year <= y <= today.year for y in years):
+                raise ParseError("energy years outside supported range")
+            stage = "monthly_direct"
+            out = []
+            for year in sorted(set(years)):
+                start, end = max(date(year, 1, 1), earliest), min(date(year, 12, 31), today)
+                params = {"billingNumber": p.number, "yearToYear": "true",
+                          "from": start.isoformat(), "to": end.isoformat()}
+                rows = parsers.parse_monthly(self._get_json(
+                    "/api/sitecore/EnergyConsumption/Monthly",
+                    "EnergyConsumption/Monthly", params=params))
+                if any(r.year != year or not start.month <= r.month <= end.month for r in rows):
+                    raise ParseError("monthly response outside requested range")
+                out.extend(rows)
+            _LOGGER.debug("TAURON_DIAG energy_stage=monthly_direct result=ok months=%d", len(out))
+            return out
         except Exception as err:
-            _LOGGER.warning("TAURON_DIAG energy_stage=monthly_read type=%s", type(err).__name__)
+            _LOGGER.warning("TAURON_DIAG energy_stage=%s type=%s", stage, type(err).__name__)
             raise
 
     def save_session(self):

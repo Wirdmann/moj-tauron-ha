@@ -1,6 +1,9 @@
 import unittest
 from decimal import Decimal
 from unittest.mock import patch
+from types import SimpleNamespace
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 import requests
 from requests.adapters import BaseAdapter
@@ -61,6 +64,37 @@ class SecurityTests(unittest.TestCase):
     def test_diagnostic_never_exposes_unknown_path_or_query(self):
         self.assertEqual(blocked_url_details(BASE + "/private-fake?token=fake#secret"),
                          ("portal", "unknown", True))
+
+    def test_direct_monthly_uses_authenticated_payer_and_fixed_endpoint(self):
+        y = datetime.now(ZoneInfo("Europe/Warsaw")).year - 1
+        url = (BASE + "/api/sitecore/EnergyConsumption/Monthly"
+               + f"?billingNumber=12345678&yearToYear=true&from={y}-01-01&to={y}-12-31")
+        body = '[{"Year":%d,"Month":1,"ConsumptionTotal":42}]' % y
+        c,a = self.client({("GET",url):(200,{},body)})
+        c._logged_in = True
+        with patch.object(c,"get_payer",return_value=SimpleNamespace(number="12345678",medium="Prąd")) as payer:
+            rows = c.get_monthly_consumption("12345678",years=[y])
+        payer.assert_called_once_with("12345678")
+        self.assertEqual(a.calls,[("GET",url)])
+        self.assertEqual(rows[0].consumption,Decimal("42"))
+
+    def test_direct_monthly_rejects_non_electric_payer(self):
+        c,a = self.client({})
+        c._logged_in = True
+        y = datetime.now(ZoneInfo("Europe/Warsaw")).year
+        with patch.object(c,"get_payer",return_value=SimpleNamespace(number="12345678",medium="Gaz")):
+            with self.assertRaises(ParseError):
+                c.get_monthly_consumption("12345678",years=[y])
+        self.assertEqual(a.calls,[])
+
+    def test_direct_monthly_rejects_wrong_year(self):
+        c,a = self.client({})
+        c._logged_in = True
+        y = datetime.now(ZoneInfo("Europe/Warsaw")).year
+        with patch.object(c,"get_payer",return_value=SimpleNamespace(number="12345678",medium="Prąd")), patch.object(c,"_get_json",return_value=[{"Year":y-1,"Month":1,"ConsumptionTotal":42}]):
+            with self.assertRaises(ParseError):
+                c.get_monthly_consumption("12345678",years=[y])
+        self.assertEqual(a.calls,[])
 
     def test_bad_origins(self):
         for url in ('http://moj.tauron.pl/', 'https://moj.tauron.pl.evil.invalid/',

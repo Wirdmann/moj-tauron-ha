@@ -1,4 +1,4 @@
-# Mój TAURON HA – v0.3.1 (eksperymentalna)
+# Mój TAURON HA – v0.3.2 (eksperymentalna)
 
 Nieoficjalna integracja Mój TAURON dla Home Assistant. Projekt niezależny od TAURON, przeznaczony wyłącznie do odczytu danych. Wersja testowa. Logowanie, nadpłatę i podstawową historię zweryfikowano na HA. Nowe zestawienia miesięczne i zużycie wymagają testu na rzeczywistym koncie. Minimalna deklarowana wersja HA: 2026.12.0.
 
@@ -15,7 +15,7 @@ Nieoficjalna integracja Mój TAURON dla Home Assistant. Projekt niezależny od T
 
 Skopiuj wyłącznie katalog custom_components/moj_tauron do katalogu custom_components w konfiguracji HA, zrestartuj HA i dodaj integrację przez interfejs. Nie zastępuj całego katalogu custom_components.
 
-## Zakres wersji 0.3.1
+## Zakres wersji 0.3.2
 
 - Saldo portalu, bieżące należności, zaległości, kwota do zapłaty i nadpłata (na podstawie znaków należności, not odsetkowych i oznaczeń salda).
 - Najbliższa płatność, termin, dni do terminu.
@@ -45,6 +45,11 @@ Brak danych nie jest zamieniany na zero. Encja nadpłaty jest domyślnie włącz
 
 - Normalizacja wyłącznie znanych ścieżek GET historii zużycia (bez rozszerzania listy dozwolonych żądań), obsługa linków względnych i fragmentów.
 - Diagnostyka etapu pobierania zużycia bez logowania parametrów, identyfikatorów i ciasteczek. Przyczyna blokady z v0.3.0 nadal wymaga potwierdzenia na rzeczywistym HA.
+
+## v0.3.2
+
+- Miesięczne zużycie odczytywane bezpośrednio z potwierdzonego endpointu GET Monthly w trybie porównania rocznego, po zalogowaniu i sprawdzeniu płatnika energii elektrycznej. Nie wymaga parsowania pośredniego linku do szczegółów.
+- Lista dozwolonych adresów pozostaje bez zmian. Odpowiedź spoza żądanego zakresu jest odrzucana. Działanie na rzeczywistym koncie wymaga potwierdzenia.
 
 ## Bezpieczeństwo i prywatność
 
