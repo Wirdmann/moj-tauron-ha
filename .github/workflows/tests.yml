@@ -24,3 +24,71 @@ jobs:
       - run: python -m unittest discover -s tests -v
         env:
           PYTHONPATH: custom_components
+  release:
+    name: Publish numbered release
+    needs: tests
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    concurrency:
+      group: numbered-release-main
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: Read version and release notes
+        id: version
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json, os, re
+          from pathlib import Path
+          version = json.loads(Path("custom_components/moj_tauron/manifest.json").read_text())["version"]
+          if not re.fullmatch(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", version):
+              raise SystemExit("Invalid release version")
+          tag = "v" + version
+          readme = Path("README.md").read_text()
+          match = re.search(r"^### " + re.escape(tag) + r"(?:[ \t]+[^\n]*)?\n(.*?)(?=^#{1,3} |\Z)", readme, re.M | re.S)
+          if not match or not match.group(1).strip():
+              raise SystemExit("Missing changelog section for " + tag)
+          notes = match.group(1).strip() + "\n\n"
+          notes += "Testy offline: Python 3.12, 3.13 i 3.14 – zaliczone.\n\n"
+          notes += "Wersja eksperymentalna. Testy offline nie potwierdzają działania na każdym rzeczywistym koncie. Minimalna deklarowana wersja HA: 2026.12.0.\n"
+          Path(os.environ["RUNNER_TEMP"], "tauron-release.md").write_text(notes)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              print("tag=" + tag, file=out)
+          PY
+      - name: Publish only the tested commit
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [[ "$current" != "$GITHUB_SHA" ]]; then
+            echo "A newer main commit exists; skipping stale release."
+            exit 0
+          fi
+          set +e
+          git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null
+          status=$?
+          set -e
+          case "$status" in
+            0)
+              echo "Tag $TAG already exists; no overwrite or duplicate release."
+              exit 0
+              ;;
+            2) ;;
+            *) echo "Could not verify existing tags"; exit 1 ;;
+          esac
+          gh release create "$TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "Mój TAURON HA $TAG" \
+            --notes-file "$RUNNER_TEMP/tauron-release.md" \
+            --latest
